@@ -20,6 +20,8 @@ export const CONVOCATION_QUEUE = 'convocation';
 export const EDITION_QUEUE = 'edition';
 /** Bilans des partenaires : balayage horaire, le lendemain des tournois. */
 export const REPORT_QUEUE = 'sponsor-report';
+/** Rappels « match dans 15 minutes », cherchés toutes les minutes. */
+export const REMINDER_QUEUE = 'match-reminder';
 
 /**
  * Files BullMQ (ADR-010). Sans REDIS_URL (tests, poste sans Redis), aucune
@@ -76,6 +78,15 @@ export class QueueModule {
             backoff: { type: 'exponential', delay: 5000 },
             removeOnComplete: 1000,
             removeOnFail: 5000,
+          },
+        }),
+        BullModule.registerQueue({
+          name: REMINDER_QUEUE,
+          defaultJobOptions: {
+            attempts: 2,
+            backoff: { type: 'fixed', delay: 10_000 },
+            removeOnComplete: 30,
+            removeOnFail: 100,
           },
         }),
         BullModule.registerQueue({

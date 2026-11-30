@@ -291,6 +291,9 @@ model Match {
   minute          Int?
   /// Verrou optimiste du direct (ADR-009).
   version         Int             @default(0)
+  /// Horaire pour lequel le rappel « match dans 15 minutes » est parti : un
+  /// match replanifié est rappelé de nouveau à son nouvel horaire.
+  reminderSentFor DateTime?       @map("reminder_sent_for") @db.Timestamptz
   events          MatchEvent[]
   reactions       MatchReaction[]
   reporterLinks   ReporterLink[]

@@ -22,6 +22,7 @@ import type {
 } from './push.schemas.js';
 
 const PREFERENCE = {
+  soon: 'kickoff',
   kickoff: 'kickoff',
   goal: 'goals',
   result: 'results',
