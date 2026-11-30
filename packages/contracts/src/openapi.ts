@@ -129,8 +129,25 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reprendre un paiement expiré, s’il reste une place */
+        /** Payer une place proposée depuis la liste d’attente, ou reprendre un paiement expiré s’il reste une place */
         post: operations["RegistrationsController_retry_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registrations/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Renoncer : quitter la liste d’attente ou refuser la place proposée (l’équipe suivante est promue) */
+        post: operations["RegistrationsController_decline_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -148,6 +165,23 @@ export interface paths {
         get: operations["OrganizerRegistrationsController_list_v1"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizer/tournaments/{slug}/registrations/{id}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Promouvoir une équipe de la liste d’attente : inscrite (gratuit) ou place proposée 48 h (payant) */
+        post: operations["OrganizerRegistrationsController_promote_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -188,6 +222,349 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizer/tournaments/{slug}/registrations/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Désister une équipe (inscrite, en paiement ou en liste d’attente), remboursée ou non ; la place va à la liste d’attente */
+        post: operations["CancellationsController_withdraw_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizer/tournaments/{slug}/cancellation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Avant d’annuler le tournoi : inscriptions annulées, remboursements, packs sponsors payés */
+        get: operations["CancellationsController_preview_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizer/tournaments/{slug}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Annuler le tournoi : équipes remboursées, responsables et suiveurs prévenus, motif affiché au public */
+        post: operations["CancellationsController_cancel_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizer/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Identité de facturation du club et prochain numéro de facture */
+        get: operations["OrganizerInvoicesController_profile_v1"];
+        /** Renseigne l’identité légale du club (raison sociale, siège, SIRET ou RNA, TVA) */
+        put: operations["OrganizerInvoicesController_updateProfile_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizer/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Factures du club, les plus récentes en premier */
+        get: operations["OrganizerInvoicesController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizer/invoices/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Une facture du club */
+        get: operations["OrganizerInvoicesController_get_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizer/tournament-sponsors/{id}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Établit la facture d’un pack payé (ou rend celle déjà émise) et l’envoie au sponsor */
+        post: operations["OrganizerInvoicesController_issue_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/invoices/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Facture d’un pack sponsor (lien personnel) */
+        get: operations["PublicInvoicesController_view_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Communes de France dont le nom commence ou ressemble à q */
+        get: operations["PlacesController_search_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/places/nearest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Commune la plus proche d’une position (arrondie au kilomètre, jamais gardée) */
+        get: operations["PlacesController_nearest_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/places/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Une commune par son identifiant d’URL (« megeve-74173 ») */
+        get: operations["PlacesController_bySlug_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/tournaments/{slug}/calendar.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Calendrier iCalendar des matchs d’une équipe (team), ou du tournoi : à ajouter en abonnement (webcal) */
+        get: operations["PublicCalendarController_calendar_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizer/tournaments/{slug}/convocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Convocations : envoyées ou date de l’envoi automatique (48 h avant, 24 h sans tirage), équipes prévenues */
+        get: operations["OrganizerConvocationsController_status_v1"];
+        put?: never;
+        /** Envoyer les convocations maintenant (ou de nouveau, après un changement d’horaires) */
+        post: operations["OrganizerConvocationsController_send_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/edition-invites/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Club et état d’un lien de désinscription */
+        get: operations["PublicEditionInvitesController_info_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/edition-invites/{token}/opt-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ne plus recevoir les invitations aux nouvelles éditions du club (rejouable) */
+        post: operations["PublicEditionInvitesController_optOut_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/sponsor-reports/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bilan d’un partenariat (affichages, clics) */
+        get: operations["PublicSponsorReportsController_report_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/arrivals/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Équipe et tournoi d’un lien d’arrivée */
+        get: operations["PublicArrivalsController_view_v1"];
+        put?: never;
+        /** Signaler l’arrivée de l’équipe (jour J, un appui, rejouable) */
+        post: operations["PublicArrivalsController_arrive_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizer/tournaments/{slug}/matchday": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Équipes du jour J : arrivées, forfaits, prochain match */
+        get: operations["OrganizerMatchdayController_view_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizer/tournaments/{slug}/teams/{code}/arrival": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Pointer l’arrivée d’une équipe (ou la retirer) */
+        put: operations["OrganizerMatchdayController_setArrival_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizer/tournaments/{slug}/teams/{code}/forfeit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Déclarer une équipe forfait : ses matchs à venir sont gagnés par l’adversaire (score de forfait du sport) */
+        post: operations["OrganizerMatchdayController_forfeit_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizer/tournaments/{slug}/draw": {
         parameters: {
             query?: never;
@@ -216,6 +593,23 @@ export interface paths {
         get?: never;
         /** Vainqueur d’un match à élimination terminé sur un nul */
         put: operations["BracketController_winner_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/tournaments/{slug}/palmares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Palmarès : podium une fois le tournoi joué, meilleurs buteurs */
+        get: operations["PalmaresController_view_v1"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -532,6 +926,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/tournaments/{slug}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Direct du tournoi : scores des matchs en cours ou terminés depuis moins de 30 min (sondage léger, cache 2 s, ETag) */
+        get: operations["PublicController_live_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/tournaments/{slug}/matches/{matchId}/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Direct d’un match : score, statut, minute, dernier événement (sondage léger, cache 2 s, ETag) */
+        get: operations["PublicController_matchLive_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/tournaments/{slug}/news": {
         parameters: {
             query?: never;
@@ -663,6 +1091,23 @@ export interface paths {
         put?: never;
         /** Publier le tournoi de l’assistant de création (écrans 02 à 05) */
         post: operations["OrganizerController_createTournament_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizer/tournaments/{slug}/next-edition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Édition suivante : brouillon complet de l’assistant (52 semaines plus tard) et équipes à inviter */
+        get: operations["OrganizerController_nextEdition_v1"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1400,7 +1845,12 @@ export interface operations {
                             maxTeams: number;
                             feeCents: number;
                             /** @enum {string} */
-                            status: "REGISTRATION_OPEN" | "REGISTRATION_CLOSED" | "IN_PROGRESS" | "COMPLETED";
+                            status: "REGISTRATION_OPEN" | "REGISTRATION_CLOSED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                            cancellation?: {
+                                /** Format: date-time */
+                                at: string;
+                                reason: string;
+                            };
                         };
                         quote: {
                             feeCents: number;
@@ -1479,6 +1929,24 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt?: string;
                         /** Format: date-time */
+                        paymentDueAt?: string;
+                        cancellation?: {
+                            /** @enum {string} */
+                            kind: "WITHDRAWN" | "TOURNAMENT_CANCELLED";
+                            /** Format: date-time */
+                            at: string;
+                            refundCents: number;
+                            /** Format: date-time */
+                            refundedAt: string | null;
+                        };
+                        teamCode?: string;
+                        arrival?: {
+                            token: string;
+                            open: boolean;
+                            /** Format: date-time */
+                            arrivedAt: string | null;
+                        };
+                        /** Format: date-time */
                         createdAt: string;
                     };
                 };
@@ -1545,6 +2013,24 @@ export interface operations {
                             /** Format: date-time */
                             expiresAt?: string;
                             /** Format: date-time */
+                            paymentDueAt?: string;
+                            cancellation?: {
+                                /** @enum {string} */
+                                kind: "WITHDRAWN" | "TOURNAMENT_CANCELLED";
+                                /** Format: date-time */
+                                at: string;
+                                refundCents: number;
+                                /** Format: date-time */
+                                refundedAt: string | null;
+                            };
+                            teamCode?: string;
+                            arrival?: {
+                                token: string;
+                                open: boolean;
+                                /** Format: date-time */
+                                arrivedAt: string | null;
+                            };
+                            /** Format: date-time */
                             createdAt: string;
                         }[];
                         nextCursor: string | null;
@@ -1604,6 +2090,24 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt?: string;
                         /** Format: date-time */
+                        paymentDueAt?: string;
+                        cancellation?: {
+                            /** @enum {string} */
+                            kind: "WITHDRAWN" | "TOURNAMENT_CANCELLED";
+                            /** Format: date-time */
+                            at: string;
+                            refundCents: number;
+                            /** Format: date-time */
+                            refundedAt: string | null;
+                        };
+                        teamCode?: string;
+                        arrival?: {
+                            token: string;
+                            open: boolean;
+                            /** Format: date-time */
+                            arrivedAt: string | null;
+                        };
+                        /** Format: date-time */
                         createdAt: string;
                     };
                 };
@@ -1661,6 +2165,24 @@ export interface operations {
                         /** Format: date-time */
                         expiresAt?: string;
                         /** Format: date-time */
+                        paymentDueAt?: string;
+                        cancellation?: {
+                            /** @enum {string} */
+                            kind: "WITHDRAWN" | "TOURNAMENT_CANCELLED";
+                            /** Format: date-time */
+                            at: string;
+                            refundCents: number;
+                            /** Format: date-time */
+                            refundedAt: string | null;
+                        };
+                        teamCode?: string;
+                        arrival?: {
+                            token: string;
+                            open: boolean;
+                            /** Format: date-time */
+                            arrivedAt: string | null;
+                        };
+                        /** Format: date-time */
                         createdAt: string;
                     };
                 };
@@ -1673,6 +2195,88 @@ export interface operations {
                 content?: never;
             };
             /** @description Inscriptions fermées */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RegistrationsController_decline_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        orderId: string;
+                        code: string;
+                        tournamentSlug: string;
+                        tournamentName: string;
+                        /** Format: date-time */
+                        startsAt: string;
+                        teamName: string;
+                        /** @enum {string} */
+                        status: "PENDING_PAYMENT" | "CONFIRMED" | "WAITLISTED" | "EXPIRED" | "CANCELLED";
+                        quote: {
+                            feeCents: number;
+                            serviceFeeCents: number;
+                            totalCents: number;
+                        };
+                        waitlistPosition?: number;
+                        /** Format: uri */
+                        checkoutUrl?: string;
+                        /** Format: date-time */
+                        expiresAt?: string;
+                        /** Format: date-time */
+                        paymentDueAt?: string;
+                        cancellation?: {
+                            /** @enum {string} */
+                            kind: "WITHDRAWN" | "TOURNAMENT_CANCELLED";
+                            /** Format: date-time */
+                            at: string;
+                            refundCents: number;
+                            /** Format: date-time */
+                            refundedAt: string | null;
+                        };
+                        teamCode?: string;
+                        arrival?: {
+                            token: string;
+                            open: boolean;
+                            /** Format: date-time */
+                            arrivedAt: string | null;
+                        };
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Inscription introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Équipe déjà inscrite : désistement auprès de l’organisateur */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1717,6 +2321,19 @@ export interface operations {
                             /** @enum {string} */
                             status: "PENDING_PAYMENT" | "CONFIRMED" | "WAITLISTED" | "EXPIRED" | "CANCELLED";
                             totalCents: number;
+                            paid: boolean;
+                            waitlistPosition?: number;
+                            /** Format: date-time */
+                            paymentDueAt?: string;
+                            cancellation?: {
+                                /** @enum {string} */
+                                kind: "WITHDRAWN" | "TOURNAMENT_CANCELLED";
+                                /** Format: date-time */
+                                at: string;
+                                refundCents: number;
+                                /** Format: date-time */
+                                refundedAt: string | null;
+                            };
                             /** Format: date-time */
                             createdAt: string;
                         }[];
@@ -1740,6 +2357,94 @@ export interface operations {
             };
             /** @description Tournoi hors du club */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizerRegistrationsController_promote_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Club concerné (slug), si le compte en a plusieurs */
+                "X-Organization"?: string;
+                /** @description Clé unique de la demande (8 à 100 caractères : lettres, chiffres, _ ou -). La même clé rejoue la première réponse pendant 24 heures. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                slug: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        teamName: string;
+                        club: string;
+                        managerName: string;
+                        email: string | null;
+                        phone: string;
+                        players: number;
+                        /** @enum {string} */
+                        status: "PENDING_PAYMENT" | "CONFIRMED" | "WAITLISTED" | "EXPIRED" | "CANCELLED";
+                        totalCents: number;
+                        paid: boolean;
+                        waitlistPosition?: number;
+                        /** Format: date-time */
+                        paymentDueAt?: string;
+                        cancellation?: {
+                            /** @enum {string} */
+                            kind: "WITHDRAWN" | "TOURNAMENT_CANCELLED";
+                            /** Format: date-time */
+                            at: string;
+                            refundCents: number;
+                            /** Format: date-time */
+                            refundedAt: string | null;
+                        };
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Idempotency-Key invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi ou inscription hors du club */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi complet, inscriptions fermées, inscription hors liste d’attente, ou requête de même clé encore en cours */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Idempotency-Key déjà utilisée pour un autre corps */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1826,6 +2531,1229 @@ export interface operations {
             };
         };
     };
+    CancellationsController_withdraw_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Club concerné (slug), si le compte en a plusieurs */
+                "X-Organization"?: string;
+                /** @description Clé unique de la demande (8 à 100 caractères : lettres, chiffres, _ ou -). La même clé rejoue la première réponse pendant 24 heures. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                slug: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    refund: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        registration: {
+                            id: string;
+                            teamName: string;
+                            club: string;
+                            managerName: string;
+                            email: string | null;
+                            phone: string;
+                            players: number;
+                            /** @enum {string} */
+                            status: "PENDING_PAYMENT" | "CONFIRMED" | "WAITLISTED" | "EXPIRED" | "CANCELLED";
+                            totalCents: number;
+                            paid: boolean;
+                            waitlistPosition?: number;
+                            /** Format: date-time */
+                            paymentDueAt?: string;
+                            cancellation?: {
+                                /** @enum {string} */
+                                kind: "WITHDRAWN" | "TOURNAMENT_CANCELLED";
+                                /** Format: date-time */
+                                at: string;
+                                refundCents: number;
+                                /** Format: date-time */
+                                refundedAt: string | null;
+                            };
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                        drawReset: boolean;
+                    };
+                };
+            };
+            /**
+             * @description Corps invalide
+             *
+             *     Idempotency-Key invalide
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi ou inscription hors du club, ou rôle insuffisant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Inscription déjà close, tournoi terminé ou annulé, matchs commencés, ou requête de même clé encore en cours */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Idempotency-Key déjà utilisée pour un autre corps */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancellationsController_preview_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Club concerné (slug), si le compte en a plusieurs */
+                "X-Organization"?: string;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** Format: date-time */
+                        startsAt: string;
+                        cancellable: boolean;
+                        /** @enum {string} */
+                        status: "DRAFT" | "PUBLISHED" | "REGISTRATION_OPEN" | "REGISTRATION_CLOSED" | "IN_PROGRESS" | "COMPLETED" | "ARCHIVED" | "CANCELLED";
+                        registrations: number;
+                        refunds: {
+                            count: number;
+                            totalCents: number;
+                        };
+                        sponsorsPaid: number;
+                    };
+                };
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi hors du club, ou rôle insuffisant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancellationsController_cancel_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Club concerné (slug), si le compte en a plusieurs */
+                "X-Organization"?: string;
+                /** @description Clé unique de la demande (8 à 100 caractères : lettres, chiffres, _ ou -). La même clé rejoue la première réponse pendant 24 heures. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        slug: string;
+                        /** @enum {string} */
+                        status: "CANCELLED";
+                        /** Format: date-time */
+                        cancelledAt: string;
+                        reason: string;
+                        registrations: number;
+                        refunds: {
+                            count: number;
+                            totalCents: number;
+                        };
+                    };
+                };
+            };
+            /**
+             * @description Motif manquant ou trop long
+             *
+             *     Idempotency-Key invalide
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi hors du club, ou rôle insuffisant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi terminé ou déjà annulé, ou requête de même clé encore en cours */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Idempotency-Key déjà utilisée pour un autre corps */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizerInvoicesController_profile_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        legalName: string | null;
+                        street: string | null;
+                        postalCode: string | null;
+                        city: string | null;
+                        siret: string | null;
+                        rna: string | null;
+                        vatRegistered: boolean;
+                        vatNumber: string | null;
+                        vatExemptionNote: string;
+                        complete: boolean;
+                        nextNumber: string;
+                    };
+                };
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizerInvoicesController_updateProfile_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    legalName: string;
+                    street: string;
+                    postalCode: string;
+                    city: string;
+                    siret?: string | null;
+                    rna?: string | null;
+                    vatRegistered: boolean;
+                    vatNumber?: string | null;
+                    vatExemptionNote?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        legalName: string | null;
+                        street: string | null;
+                        postalCode: string | null;
+                        city: string | null;
+                        siret: string | null;
+                        rna: string | null;
+                        vatRegistered: boolean;
+                        vatNumber: string | null;
+                        vatExemptionNote: string;
+                        complete: boolean;
+                        nextNumber: string;
+                    };
+                };
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizerInvoicesController_list_v1: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            number: string;
+                            /** Format: date-time */
+                            issuedAt: string;
+                            sponsor: string;
+                            tournament: string;
+                            totalCents: number;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizerInvoicesController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        number: string;
+                        /** Format: date-time */
+                        issuedAt: string;
+                        /** Format: date-time */
+                        paidAt: string;
+                        seller: {
+                            legalName: string;
+                            street: string;
+                            postalCode: string;
+                            city: string;
+                            siret: string | null;
+                            rna: string | null;
+                            vatNumber: string | null;
+                        };
+                        buyer: {
+                            name: string;
+                            street: string;
+                            postalCode: string;
+                            city: string;
+                            country: string;
+                            email: string | null;
+                        };
+                        label: string;
+                        tournament: {
+                            slug: string;
+                            name: string;
+                        };
+                        netCents: number;
+                        vatRate: number;
+                        vatCents: number;
+                        totalCents: number;
+                        vatNote: string | null;
+                        paidOnline: boolean;
+                    };
+                };
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Facture hors du club */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizerInvoicesController_issue_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    buyer?: {
+                        name?: string;
+                        street: string;
+                        postalCode: string;
+                        city: string;
+                        /** @default FR */
+                        country?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        number: string;
+                        /** Format: date-time */
+                        issuedAt: string;
+                        /** Format: date-time */
+                        paidAt: string;
+                        seller: {
+                            legalName: string;
+                            street: string;
+                            postalCode: string;
+                            city: string;
+                            siret: string | null;
+                            rna: string | null;
+                            vatNumber: string | null;
+                        };
+                        buyer: {
+                            name: string;
+                            street: string;
+                            postalCode: string;
+                            city: string;
+                            country: string;
+                            email: string | null;
+                        };
+                        label: string;
+                        tournament: {
+                            slug: string;
+                            name: string;
+                        };
+                        netCents: number;
+                        vatRate: number;
+                        vatCents: number;
+                        totalCents: number;
+                        vatNote: string | null;
+                        paidOnline: boolean;
+                    };
+                };
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sponsor hors du club */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pack non payé, identité du club incomplète ou adresse du sponsor inconnue */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicInvoicesController_view_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        number: string;
+                        /** Format: date-time */
+                        issuedAt: string;
+                        /** Format: date-time */
+                        paidAt: string;
+                        seller: {
+                            legalName: string;
+                            street: string;
+                            postalCode: string;
+                            city: string;
+                            siret: string | null;
+                            rna: string | null;
+                            vatNumber: string | null;
+                        };
+                        buyer: {
+                            name: string;
+                            street: string;
+                            postalCode: string;
+                            city: string;
+                            country: string;
+                            email: string | null;
+                        };
+                        label: string;
+                        tournament: {
+                            slug: string;
+                            name: string;
+                        };
+                        netCents: number;
+                        vatRate: number;
+                        vatCents: number;
+                        totalCents: number;
+                        vatNote: string | null;
+                        paidOnline: boolean;
+                    };
+                };
+            };
+            /** @description Lien invalide */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlacesController_search_v1: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            slug: string;
+                            name: string;
+                            postcode: string;
+                            citycode: string;
+                            department: string;
+                            lat: number;
+                            lng: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Géocodeur indisponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlacesController_nearest_v1: {
+        parameters: {
+            query: {
+                lat: number;
+                lng: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        slug: string;
+                        name: string;
+                        postcode: string;
+                        citycode: string;
+                        department: string;
+                        lat: number;
+                        lng: number;
+                    };
+                };
+            };
+            /** @description Aucune commune française à proximité */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Géocodeur indisponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlacesController_bySlug_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        slug: string;
+                        name: string;
+                        postcode: string;
+                        citycode: string;
+                        department: string;
+                        lat: number;
+                        lng: number;
+                    };
+                };
+            };
+            /** @description Commune inconnue */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Géocodeur indisponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicCalendarController_calendar_v1: {
+        parameters: {
+            query?: {
+                team?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Calendrier iCalendar (RFC 5545) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi ou équipe introuvable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizerConvocationsController_status_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Club concerné (slug), si le compte en a plusieurs */
+                "X-Organization"?: string;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        sentAt: string | null;
+                        /** Format: date-time */
+                        scheduledAt: string;
+                        recipients: number;
+                        sendable: boolean;
+                    };
+                };
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi hors du club */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizerConvocationsController_send_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Club concerné (slug), si le compte en a plusieurs */
+                "X-Organization"?: string;
+                /** @description Clé unique de la demande (8 à 100 caractères : lettres, chiffres, _ ou -). La même clé rejoue la première réponse pendant 24 heures. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        sentAt: string | null;
+                        /** Format: date-time */
+                        scheduledAt: string;
+                        recipients: number;
+                        sendable: boolean;
+                    };
+                };
+            };
+            /** @description Idempotency-Key invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi hors du club */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi terminé, annulé ou en brouillon, ou requête de même clé encore en cours */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Idempotency-Key déjà utilisée pour un autre corps */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicEditionInvitesController_info_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        club: string;
+                        optedOut: boolean;
+                    };
+                };
+            };
+            /** @description Lien inconnu */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicEditionInvitesController_optOut_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        club: string;
+                        optedOut: boolean;
+                    };
+                };
+            };
+            /** @description Lien inconnu */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicSponsorReportsController_report_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        club: string;
+                        sponsor: string;
+                        /** @enum {string} */
+                        tier: "BRONZE" | "SILVER" | "GOLD" | "FIELD";
+                        field: string | null;
+                        tournament: {
+                            slug: string;
+                            name: string;
+                            /** Format: date-time */
+                            startsAt: string;
+                            venue: string;
+                        };
+                        impressions: number;
+                        clicks: number;
+                        placements: {
+                            /** @enum {string} */
+                            placement: "BANNER_EXCLUSIVE" | "BANNER_ROTATION" | "FIELD_LOGO" | "FEED_CARD";
+                            impressions: number;
+                            clicks: number;
+                        }[];
+                        teams: number;
+                        matches: number;
+                    };
+                };
+            };
+            /** @description Lien inconnu */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicArrivalsController_view_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        team: string;
+                        tournament: {
+                            slug: string;
+                            name: string;
+                            /** Format: date-time */
+                            startsAt: string;
+                            venue: string;
+                        };
+                        /** Format: date-time */
+                        arrivedAt: string | null;
+                        open: boolean;
+                    };
+                };
+            };
+            /** @description Lien inconnu ou plus valable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicArrivalsController_arrive_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        team: string;
+                        tournament: {
+                            slug: string;
+                            name: string;
+                            /** Format: date-time */
+                            startsAt: string;
+                            venue: string;
+                        };
+                        /** Format: date-time */
+                        arrivedAt: string | null;
+                        open: boolean;
+                    };
+                };
+            };
+            /** @description Lien inconnu ou plus valable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Pas encore le jour du tournoi */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizerMatchdayController_view_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Club concerné (slug), si le compte en a plusieurs */
+                "X-Organization"?: string;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        teams: {
+                            code: string;
+                            name: string;
+                            /** Format: date-time */
+                            arrivedAt: string | null;
+                            played: boolean;
+                            forfeit: boolean;
+                            /** Format: date-time */
+                            nextMatchAt: string | null;
+                        }[];
+                        arrived: number;
+                    };
+                };
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi hors du club */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizerMatchdayController_setArrival_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Club concerné (slug), si le compte en a plusieurs */
+                "X-Organization"?: string;
+            };
+            path: {
+                slug: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    arrived: boolean;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        teams: {
+                            code: string;
+                            name: string;
+                            /** Format: date-time */
+                            arrivedAt: string | null;
+                            played: boolean;
+                            forfeit: boolean;
+                            /** Format: date-time */
+                            nextMatchAt: string | null;
+                        }[];
+                        arrived: number;
+                    };
+                };
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi hors du club ou équipe inconnue */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizerMatchdayController_forfeit_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Club concerné (slug), si le compte en a plusieurs */
+                "X-Organization"?: string;
+                /** @description Clé unique de la demande (8 à 100 caractères : lettres, chiffres, _ ou -). La même clé rejoue la première réponse pendant 24 heures. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                slug: string;
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        matches: number;
+                    };
+                };
+            };
+            /** @description Idempotency-Key invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi hors du club, équipe inconnue ou rôle insuffisant */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Équipe déjà forfait, tournoi terminé ou annulé, ou requête de même clé en cours */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Idempotency-Key déjà utilisée pour un autre corps */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     BracketController_view_v1: {
         parameters: {
             query?: never;
@@ -1865,6 +3793,10 @@ export interface operations {
                         /** Format: date-time */
                         endsAt: string | null;
                         overrunMinutes: number;
+                        swiss: {
+                            rounds: number;
+                            drawn: number;
+                        } | null;
                     };
                 };
             };
@@ -1929,6 +3861,10 @@ export interface operations {
                         /** Format: date-time */
                         endsAt: string | null;
                         overrunMinutes: number;
+                        swiss: {
+                            rounds: number;
+                            drawn: number;
+                        } | null;
                     };
                 };
             };
@@ -2007,6 +3943,46 @@ export interface operations {
             };
             /** @description Le match n’attend pas de vainqueur */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PalmaresController_view_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        complete: boolean;
+                        podium: {
+                            first: string;
+                            second: string | null;
+                            third: string[];
+                        } | null;
+                        scorers: {
+                            teamId: string;
+                            player: string;
+                            goals: number;
+                        }[];
+                    };
+                };
+            };
+            /** @description Tournoi introuvable ou masqué */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2999,7 +4975,12 @@ export interface operations {
                             maxTeams: number;
                             feeCents: number;
                             /** @enum {string} */
-                            status: "REGISTRATION_OPEN" | "REGISTRATION_CLOSED" | "IN_PROGRESS" | "COMPLETED";
+                            status: "REGISTRATION_OPEN" | "REGISTRATION_CLOSED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                            cancellation?: {
+                                /** Format: date-time */
+                                at: string;
+                                reason: string;
+                            };
                             distanceKm: number;
                         }[];
                         nextCursor: string | null;
@@ -3078,18 +5059,28 @@ export interface operations {
                         maxTeams: number;
                         feeCents: number;
                         /** @enum {string} */
-                        status: "REGISTRATION_OPEN" | "REGISTRATION_CLOSED" | "IN_PROGRESS" | "COMPLETED";
+                        status: "REGISTRATION_OPEN" | "REGISTRATION_CLOSED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                        cancellation?: {
+                            /** Format: date-time */
+                            at: string;
+                            reason: string;
+                        };
+                        /** @enum {string} */
+                        format: "single-group" | "groups-knockout" | "knockout" | "swiss";
+                        swissRounds?: number;
                         teams: {
                             id: string;
                             name: string;
                             shortName: string;
                             club: string;
                             group?: string;
+                            /** @enum {boolean} */
+                            forfeit?: true;
                         }[];
                         matches: {
                             id: string;
                             /** @enum {string} */
-                            phase: "groups" | "round-of-32" | "round-of-16" | "quarter" | "semi" | "third-place" | "final";
+                            phase: "groups" | "round-of-32" | "round-of-16" | "quarter" | "semi" | "third-place" | "final" | "swiss";
                             group?: string;
                             field: string;
                             /** Format: date-time */
@@ -3103,8 +5094,11 @@ export interface operations {
                             /** @enum {string} */
                             status: "SCHEDULED" | "LIVE" | "FINISHED";
                             minute?: number;
+                            round?: number;
                             /** @enum {string} */
                             winner?: "home" | "away";
+                            /** @enum {string} */
+                            forfeit?: "home" | "away";
                         }[];
                         standings: {
                             group: string;
@@ -3118,6 +5112,8 @@ export interface operations {
                                 goalsAgainst: number;
                                 bonus: number;
                                 points: number;
+                                buchholz?: number;
+                                byes?: number;
                             }[];
                         }[];
                         rules: {
@@ -3175,11 +5171,11 @@ export interface operations {
                             startsAt: string;
                             phases: {
                                 /** @enum {string} */
-                                phase: "groups" | "round-of-32" | "round-of-16" | "quarter" | "semi" | "third-place" | "final";
+                                phase: "groups" | "round-of-32" | "round-of-16" | "quarter" | "semi" | "third-place" | "final" | "swiss";
                                 matches: {
                                     id: string;
                                     /** @enum {string} */
-                                    phase: "groups" | "round-of-32" | "round-of-16" | "quarter" | "semi" | "third-place" | "final";
+                                    phase: "groups" | "round-of-32" | "round-of-16" | "quarter" | "semi" | "third-place" | "final" | "swiss";
                                     group?: string;
                                     field: string;
                                     /** Format: date-time */
@@ -3193,8 +5189,11 @@ export interface operations {
                                     /** @enum {string} */
                                     status: "SCHEDULED" | "LIVE" | "FINISHED";
                                     minute?: number;
+                                    round?: number;
                                     /** @enum {string} */
                                     winner?: "home" | "away";
+                                    /** @enum {string} */
+                                    forfeit?: "home" | "away";
                                 }[];
                             }[];
                         }[];
@@ -3209,6 +5208,97 @@ export interface operations {
                 content?: never;
             };
             /** @description Tournoi inconnu ou non publié */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicController_live_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        asOf: string;
+                        /** @enum {string} */
+                        status: "REGISTRATION_OPEN" | "REGISTRATION_CLOSED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                        matches: {
+                            id: string;
+                            /** @enum {string} */
+                            status: "SCHEDULED" | "LIVE" | "FINISHED";
+                            scoreHome: number;
+                            scoreAway: number;
+                            minute?: number;
+                            /** @enum {string} */
+                            winner?: "home" | "away";
+                            /** Format: date-time */
+                            updatedAt: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Tournoi inconnu ou non publié */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicController_matchLive_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+                matchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        asOf: string;
+                        /** @enum {string} */
+                        status: "REGISTRATION_OPEN" | "REGISTRATION_CLOSED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                        match: {
+                            id: string;
+                            /** @enum {string} */
+                            status: "SCHEDULED" | "LIVE" | "FINISHED";
+                            scoreHome: number;
+                            scoreAway: number;
+                            minute?: number;
+                            /** @enum {string} */
+                            winner?: "home" | "away";
+                            /** Format: date-time */
+                            updatedAt: string | null;
+                        };
+                    };
+                };
+            };
+            /** @description Match ou tournoi inconnu */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3567,7 +5657,7 @@ export interface operations {
                             slug: string;
                             name: string;
                             /** @enum {string} */
-                            status: "DRAFT" | "PUBLISHED" | "IN_PROGRESS";
+                            status: "DRAFT" | "PUBLISHED" | "IN_PROGRESS" | "CANCELLED";
                             /** Format: date-time */
                             startsAt: string;
                             city: string;
@@ -3578,6 +5668,13 @@ export interface operations {
                             venueName: string;
                             categories: string[];
                             fields: number;
+                            nextEdition?: {
+                                slug: string;
+                                /** Format: date-time */
+                                startsAt: string;
+                            } | null;
+                            /** Format: date-time */
+                            teamRecapsSentAt?: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -3648,6 +5745,11 @@ export interface operations {
                         } | null;
                         tiebreakers: ("headToHead" | "difference" | "scored" | "wins" | "conceded")[];
                     };
+                    previousEdition?: {
+                        slug: string;
+                        inviteTeams: boolean;
+                        renewSponsors?: boolean;
+                    };
                 };
             };
         };
@@ -3661,7 +5763,7 @@ export interface operations {
                         slug: string;
                         name: string;
                         /** @enum {string} */
-                        status: "DRAFT" | "PUBLISHED" | "IN_PROGRESS";
+                        status: "DRAFT" | "PUBLISHED" | "IN_PROGRESS" | "CANCELLED";
                         /** Format: date-time */
                         startsAt: string;
                         city: string;
@@ -3672,6 +5774,13 @@ export interface operations {
                         venueName: string;
                         categories: string[];
                         fields: number;
+                        nextEdition?: {
+                            slug: string;
+                            /** Format: date-time */
+                            startsAt: string;
+                        } | null;
+                        /** Format: date-time */
+                        teamRecapsSentAt?: string | null;
                     };
                 };
             };
@@ -3698,6 +5807,107 @@ export interface operations {
             };
             /** @description Idempotency-Key déjà utilisée pour un autre corps */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizerController_nextEdition_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Club concerné (slug), si le compte en a plusieurs */
+                "X-Organization"?: string;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        draft: {
+                            name: string;
+                            /** @enum {string} */
+                            sport: "football" | "handball" | "basketball" | "volleyball" | "rugby";
+                            /** Format: date */
+                            date: string;
+                            startTime: string;
+                            endTime: string;
+                            venueName: string;
+                            city: string;
+                            lat: number;
+                            lng: number;
+                            fields: number;
+                            outdoor: boolean;
+                            categories: string[];
+                            maxTeams: number;
+                            feeEuros: number;
+                            /** Format: date */
+                            registrationDeadline: string;
+                            /** @enum {string} */
+                            format: "single-group" | "groups-knockout" | "knockout" | "swiss";
+                            matchMinutes: number;
+                            breakMinutes: number;
+                            rules?: {
+                                points: {
+                                    win: number;
+                                    draw: number;
+                                    loss: number;
+                                };
+                                losingBonus: {
+                                    margin: number;
+                                    points: number;
+                                } | null;
+                                tiebreakers: ("headToHead" | "difference" | "scored" | "wins" | "conceded")[];
+                            };
+                        };
+                        previous: {
+                            slug: string;
+                            name: string;
+                            /** Format: date-time */
+                            startsAt: string;
+                            teams: number;
+                            invited: boolean;
+                            sponsors: number;
+                            partners: {
+                                name: string;
+                                /** @enum {string} */
+                                tier: "BRONZE" | "SILVER" | "GOLD" | "FIELD";
+                                field: string | null;
+                                totalCents: number;
+                            }[];
+                            sponsorsRenewed: boolean;
+                            packages: {
+                                /** @enum {string} */
+                                tier: "BRONZE" | "SILVER" | "GOLD" | "FIELD";
+                                priceCents: number;
+                            }[];
+                        };
+                        existing: {
+                            slug: string;
+                            name: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi hors de l’organisation */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3803,6 +6013,13 @@ export interface operations {
                             impressions: number;
                             clicks: number;
                             paidOnline: boolean;
+                            invoiceNumber: string | null;
+                            billingAddressKnown: boolean;
+                            /** Format: date-time */
+                            reportSentAt?: string | null;
+                            /** @enum {string|null} */
+                            reportStatus?: "SENT" | "OPTED_OUT" | null;
+                            reportToken?: string;
                         }[];
                         prospects: {
                             id: string;
@@ -3876,6 +6093,13 @@ export interface operations {
                         impressions: number;
                         clicks: number;
                         paidOnline: boolean;
+                        invoiceNumber: string | null;
+                        billingAddressKnown: boolean;
+                        /** Format: date-time */
+                        reportSentAt?: string | null;
+                        /** @enum {string|null} */
+                        reportStatus?: "SENT" | "OPTED_OUT" | null;
+                        reportToken?: string;
                         /** Format: uri */
                         inviteUrl: string;
                         emailed: boolean;
@@ -4039,7 +6263,7 @@ export interface operations {
                         tournamentName: string;
                         matchId: string;
                         /** @enum {string} */
-                        phase: "groups" | "round-of-32" | "round-of-16" | "quarter" | "semi" | "third-place" | "final";
+                        phase: "groups" | "round-of-32" | "round-of-16" | "quarter" | "semi" | "third-place" | "final" | "swiss";
                         field: string;
                         /** Format: date-time */
                         startsAt: string;
@@ -5267,7 +7491,7 @@ export interface operations {
                             slug: string;
                             name: string;
                             /** @enum {string} */
-                            status: "DRAFT" | "REGISTRATION_OPEN" | "REGISTRATION_CLOSED" | "IN_PROGRESS" | "COMPLETED";
+                            status: "DRAFT" | "REGISTRATION_OPEN" | "REGISTRATION_CLOSED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
                             /** Format: date-time */
                             startsAt: string;
                             teamCount: number;

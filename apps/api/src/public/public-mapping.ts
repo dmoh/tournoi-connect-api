@@ -1,4 +1,4 @@
-import type { Phase } from '../generated/prisma/enums.js';
+import type { Phase, TournamentFormat } from '../generated/prisma/enums.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import type { TournamentSummary } from './public.schemas.js';
 
@@ -7,13 +7,19 @@ export type TournamentWithVenue = Prisma.TournamentGetPayload<{
   include: { venue: true; organization: true };
 }>;
 
-/** Statuts visibles du public : un tournoi publié, en cours ou terminé. */
-export const PUBLIC_STATUSES = [
+/** Statuts où l'on joue : la table de marque saisit, le direct se met à jour. */
+export const PLAYABLE_STATUSES = [
   'REGISTRATION_OPEN',
   'REGISTRATION_CLOSED',
   'IN_PROGRESS',
   'COMPLETED',
 ] as const;
+
+/**
+ * Statuts visibles du public : un tournoi publié, en cours, terminé, ou
+ * annulé (la page l'annonce, avec le motif).
+ */
+export const PUBLIC_STATUSES = [...PLAYABLE_STATUSES, 'CANCELLED'] as const;
 
 /** Statuts de la découverte : en cours ou à venir. */
 export const DISCOVERABLE_STATUSES = [
@@ -21,6 +27,14 @@ export const DISCOVERABLE_STATUSES = [
   'REGISTRATION_CLOSED',
   'IN_PROGRESS',
 ] as const;
+
+/** Format du tournoi dans les contrats (SINGLE_GROUP ↔ single-group). */
+export const FORMAT_KIND = {
+  SINGLE_GROUP: 'single-group',
+  GROUPS_KNOCKOUT: 'groups-knockout',
+  KNOCKOUT: 'knockout',
+  SWISS: 'swiss',
+} as const satisfies Record<TournamentFormat, string>;
 
 /** round_of_32 (identifiant Prisma) ↔ round-of-32 (contrat). */
 export function toPublicPhase(
@@ -32,7 +46,8 @@ export function toPublicPhase(
   | 'quarter'
   | 'semi'
   | 'third-place'
-  | 'final' {
+  | 'final'
+  | 'swiss' {
   return phase.replaceAll('_', '-') as ReturnType<typeof toPublicPhase>;
 }
 
@@ -61,5 +76,13 @@ export function toSummary(t: TournamentWithVenue): TournamentSummary {
     maxTeams: t.maxTeams,
     feeCents: t.feeCents,
     status: t.status as TournamentSummary['status'],
+    ...(t.status === 'CANCELLED' && t.cancelledAt
+      ? {
+          cancellation: {
+            at: toIso(t.cancelledAt),
+            reason: t.cancellationReason ?? '',
+          },
+        }
+      : {}),
   };
 }

@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
 import { OrganizerGuard } from '../organizer/organizer.guard.js';
 import { StripeClient } from '../payments/stripe-client.js';
+import { CancellationsController } from './cancellations.controller.js';
+import { CancellationsService } from './cancellations.service.js';
 import {
   OrganizerRegistrationsController,
   PublicRegistrationsController,
@@ -11,6 +13,7 @@ import {
 } from './registrations.controller.js';
 import { RegistrationsService } from './registrations.service.js';
 import { STRIPE } from './registrations.tokens.js';
+import { WaitlistService } from './waitlist.service.js';
 
 @Module({
   controllers: [
@@ -18,9 +21,12 @@ import { STRIPE } from './registrations.tokens.js';
     RegistrationsController,
     StripeWebhookController,
     OrganizerRegistrationsController,
+    CancellationsController,
   ],
   providers: [
     RegistrationsService,
+    WaitlistService,
+    CancellationsService,
     OrganizerGuard,
     {
       provide: STRIPE,
@@ -31,6 +37,6 @@ import { STRIPE } from './registrations.tokens.js';
         ),
     },
   ],
-  exports: [STRIPE],
+  exports: [STRIPE, WaitlistService, CancellationsService],
 })
 export class RegistrationsModule {}

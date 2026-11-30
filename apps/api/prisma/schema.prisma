@@ -29,6 +29,9 @@ enum TournamentStatus {
   IN_PROGRESS
   COMPLETED
   ARCHIVED
+  /// Annulé par le club (intempéries, salle indisponible) : la page publique
+  /// l'annonce, les équipes sont remboursées.
+  CANCELLED
 }
 
 /// Format choisi dans l'assistant (écran 03 de la maquette).
@@ -48,6 +51,8 @@ enum Phase {
   /// Petite finale (match pour la 3e place).
   third_place
   final
+  /// Ronde de système suisse (appariée au fil des résultats).
+  swiss
 }
 
 enum MatchStatus {
@@ -101,6 +106,7 @@ model Organization {
   members              Membership[]
   invitations          Invitation[]
   reporterLinks        ReporterLink[]
+  editionInvites       EditionInvite[]
   /// Compte Stripe Connect (Express) du club : les inscriptions lui sont versées.
   stripeAccountId      String?         @unique @map("stripe_account_id")
   /// Paiements acceptés par Stripe (vérification du club terminée).
@@ -116,6 +122,23 @@ model Organization {
   referredById         String?         @map("referred_by_id")
   referredBy           Organization?   @relation("Referrals", fields: [referredById], references: [id], onDelete: SetNull)
   referrals            Organization[]  @relation("Referrals")
+  /// Facturation (lot 15) : identité légale du club, vendeur des packs sponsors.
+  legalName            String?         @map("legal_name")
+  /// Adresse du siège : rue (une ou plusieurs lignes), code postal, ville.
+  billingStreet        String?         @map("billing_street")
+  billingPostalCode    String?         @map("billing_postal_code")
+  billingCity          String?         @map("billing_city")
+  /// SIRET (14 chiffres) ou, pour une association sans SIRET, numéro RNA.
+  siret                String?
+  rna                  String?
+  /// Club assujetti à la TVA : 20 % sur les packs, numéro intracommunautaire.
+  vatRegistered        Boolean         @default(false) @map("vat_registered")
+  vatNumber            String?         @map("vat_number")
+  /// Mention portée sur la facture d'un club non assujetti.
+  vatExemptionNote     String?         @map("vat_exemption_note")
+  /// Dernier numéro de facture attribué : la suite est continue, sans trou.
+  invoiceSequence      Int             @default(0) @map("invoice_sequence")
+  invoices             Invoice[]
 
   @@unique([externalSource, externalId])
   @@map("organization")
@@ -139,41 +162,62 @@ model Venue {
 }
 
 model Tournament {
-  id                   String              @id @default(cuid(2))
-  organizationId       String              @map("organization_id")
-  organization         Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  venueId              String              @map("venue_id")
-  venue                Venue               @relation(fields: [venueId], references: [id])
-  slug                 String              @unique
-  name                 String
-  sport                Sport
-  startsAt             DateTime            @map("starts_at") @db.Timestamptz
-  endsAt               DateTime            @map("ends_at") @db.Timestamptz
-  categories           String[]
-  teamCount            Int                 @default(0) @map("team_count")
-  maxTeams             Int                 @map("max_teams")
-  feeCents             Int                 @default(0) @map("fee_cents")
-  status               TournamentStatus    @default(DRAFT)
-  format               TournamentFormat    @default(GROUPS_KNOCKOUT)
-  fieldCount           Int                 @default(1) @map("field_count")
-  matchMinutes         Int                 @default(15) @map("match_minutes")
-  breakMinutes         Int                 @default(5) @map("break_minutes")
-  registrationDeadline DateTime?           @map("registration_deadline") @db.Date
+  id                    String              @id @default(cuid(2))
+  organizationId        String              @map("organization_id")
+  organization          Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  venueId               String              @map("venue_id")
+  venue                 Venue               @relation(fields: [venueId], references: [id])
+  slug                  String              @unique
+  name                  String
+  sport                 Sport
+  startsAt              DateTime            @map("starts_at") @db.Timestamptz
+  endsAt                DateTime            @map("ends_at") @db.Timestamptz
+  categories            String[]
+  teamCount             Int                 @default(0) @map("team_count")
+  maxTeams              Int                 @map("max_teams")
+  feeCents              Int                 @default(0) @map("fee_cents")
+  status                TournamentStatus    @default(DRAFT)
+  format                TournamentFormat    @default(GROUPS_KNOCKOUT)
+  fieldCount            Int                 @default(1) @map("field_count")
+  matchMinutes          Int                 @default(15) @map("match_minutes")
+  breakMinutes          Int                 @default(5) @map("break_minutes")
+  registrationDeadline  DateTime?           @map("registration_deadline") @db.Date
   /// Masqué par la modération de la plateforme : la page publique répond 404.
-  hiddenAt             DateTime?           @map("hidden_at") @db.Timestamptz
+  hiddenAt              DateTime?           @map("hidden_at") @db.Timestamptz
   /// Graine du dernier tirage des poules : le même tirage se refait à l'identique.
-  drawSeed             String?             @map("draw_seed")
+  drawSeed              String?             @map("draw_seed")
+  /// Système suisse : nombre de rondes, fixé au tirage de la première.
+  swissRounds           Int?                @map("swiss_rounds")
   /// Règles de classement choisies par l'organisateur (points, départages) ;
   /// vide : celles du sport (moteur, SPORT_RULES).
-  rankingRules         Json?               @map("ranking_rules")
-  reports              Report[]
-  photos               Photo[]
-  teams                Team[]
-  matches              Match[]
-  posts                Post[]
-  packages             SponsorPackage[]
-  sponsors             TournamentSponsor[]
-  registrations        Registration[]
+  rankingRules          Json?               @map("ranking_rules")
+  /// Annulation par le propriétaire du club : date et motif affiché au public.
+  cancelledAt           DateTime?           @map("cancelled_at") @db.Timestamptz
+  cancellationReason    String?             @map("cancellation_reason")
+  /// Convocations des équipes envoyées (J-2, ou à la main par le club).
+  convocationsSentAt    DateTime?           @map("convocations_sent_at") @db.Timestamptz
+  /// Dernier changement du calendrier (tirage, planning) : une convocation déjà
+  /// partie est renvoyée une fois les changements terminés.
+  scheduleChangedAt     DateTime?           @map("schedule_changed_at") @db.Timestamptz
+  /// Édition précédente, quand le tournoi a été préparé depuis elle.
+  previousEditionId     String?             @map("previous_edition_id")
+  previousEdition       Tournament?         @relation("Editions", fields: [previousEditionId], references: [id], onDelete: SetNull)
+  nextEditions          Tournament[]        @relation("Editions")
+  /// Responsables des équipes de l'édition précédente invités à s'inscrire.
+  editionInvitesSentAt  DateTime?           @map("edition_invites_sent_at") @db.Timestamptz
+  /// Partenaires de l'édition précédente invités à renouveler leur pack.
+  sponsorRenewalsSentAt DateTime?           @map("sponsor_renewals_sent_at") @db.Timestamptz
+  /// Récapitulatifs du lendemain envoyés à toutes les équipes (lot 26).
+  teamRecapsSentAt      DateTime?           @map("team_recaps_sent_at") @db.Timestamptz
+  reports               Report[]
+  photos                Photo[]
+  teams                 Team[]
+  matches               Match[]
+  posts                 Post[]
+  packages              SponsorPackage[]
+  sponsors              TournamentSponsor[]
+  registrations         Registration[]
+  editionInvites        EditionInvite[]
 
   @@index([status, startsAt])
   @@index([organizationId])
@@ -192,6 +236,12 @@ model Team {
   shortName    String        @map("short_name")
   club         String
   group        String?
+  /// Système suisse : rondes où l'équipe a été exempte (victoire sans but).
+  byeRounds    Int[]         @default([]) @map("bye_rounds")
+  /// Jour J : arrivée signalée par le responsable ou pointée par le club.
+  arrivedAt    DateTime?     @map("arrived_at") @db.Timestamptz
+  /// Forfait déclaré par le club : ses matchs restants sont perdus.
+  forfeitAt    DateTime?     @map("forfeit_at") @db.Timestamptz
   players      Player[]
   registration Registration?
 
@@ -219,6 +269,8 @@ model Match {
   code            String
   phase           Phase
   group           String?
+  /// Numéro de ronde du système suisse (null pour les autres formats).
+  round           Int?
   field           String
   startsAt        DateTime        @map("starts_at") @db.Timestamptz
   homeTeamCode    String?         @map("home_team_code")
@@ -231,6 +283,8 @@ model Match {
   awaySource      String?         @map("away_source")
   /// Vainqueur d'un match à élimination terminé sur un nul (tirs au but).
   winnerSide      Side?           @map("winner_side")
+  /// Équipe déclarée forfait pour ce match (score de forfait du sport).
+  forfeit         Side?
   scoreHome       Int             @default(0) @map("score_home")
   scoreAway       Int             @default(0) @map("score_away")
   status          MatchStatus     @default(SCHEDULED)
@@ -390,27 +444,34 @@ model SponsorPackage {
 
 /// Un sponsor sur un tournoi : son avancement, son pack, son terrain.
 model TournamentSponsor {
-  id           String           @id @default(cuid(2))
-  tournamentId String           @map("tournament_id")
-  tournament   Tournament       @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
-  sponsorId    String           @map("sponsor_id")
-  sponsor      Sponsor          @relation(fields: [sponsorId], references: [id], onDelete: Cascade)
-  status       SponsorStatus    @default(INVITED)
-  tier         PackTier
+  id                String           @id @default(cuid(2))
+  tournamentId      String           @map("tournament_id")
+  tournament        Tournament       @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  sponsorId         String           @map("sponsor_id")
+  sponsor           Sponsor          @relation(fields: [sponsorId], references: [id], onDelete: Cascade)
+  status            SponsorStatus    @default(INVITED)
+  tier              PackTier
   /// Terrain sponsorisé, pour un pack FIELD.
-  field        String?
-  invitedAt    DateTime?        @map("invited_at") @db.Timestamptz
-  paidAt       DateTime?        @map("paid_at") @db.Timestamptz
+  field             String?
+  invitedAt         DateTime?        @map("invited_at") @db.Timestamptz
+  paidAt            DateTime?        @map("paid_at") @db.Timestamptz
+  /// Lien du bilan envoyé au partenaire le lendemain du tournoi (sans connexion).
+  reportToken       String           @unique @default(dbgenerated("(gen_random_uuid())::text")) @map("report_token")
+  /// Bilan du partenariat envoyé (une seule fois).
+  reportSentAt      DateTime?        @map("report_sent_at") @db.Timestamptz
   /// Empreinte (SHA-256) du lien de paiement envoyé au sponsor ; le lien lui-même n'est pas gardé.
-  inviteTokenHash   String?     @unique @map("invite_token_hash")
+  inviteTokenHash   String?          @unique @map("invite_token_hash")
   /// Dernière page de paiement Stripe ouverte par le sponsor.
-  checkoutSessionId String?     @unique @map("checkout_session_id")
+  checkoutSessionId String?          @unique @map("checkout_session_id")
   /// Paiement en ligne (Stripe) ; vide pour un paiement marqué à la main.
-  paymentIntentId   String?     @unique @map("payment_intent_id")
+  paymentIntentId   String?          @unique @map("payment_intent_id")
   /// Prix du pack et frais de service payés en ligne, en centimes.
-  amountCents       Int?        @map("amount_cents")
-  serviceFeeCents   Int?        @map("service_fee_cents")
-  audience     AudienceHourly[]
+  amountCents       Int?             @map("amount_cents")
+  serviceFeeCents   Int?             @map("service_fee_cents")
+  /// Adresse de facturation saisie par le sponsor sur la page de paiement.
+  billingAddress    Json?            @map("billing_address")
+  invoice           Invoice?
+  audience          AudienceHourly[]
 
   @@unique([tournamentId, sponsorId])
   @@index([tournamentId, status])
@@ -577,13 +638,23 @@ model Invitation {
 }
 
 enum RegistrationStatus {
-  /// Place tenue pendant le paiement (Stripe Checkout, 30 minutes).
+  /// Place tenue pendant le paiement (Stripe Checkout, 30 minutes), ou
+  /// proposée depuis la liste d'attente jusqu'à `paymentDueAt`.
   PENDING_PAYMENT
   CONFIRMED
   WAITLISTED
   /// Paiement non abouti dans le délai : la place est rendue.
   EXPIRED
   CANCELLED
+}
+
+/// Origine d'une inscription annulée par le club (vide : remboursement
+/// automatique d'un paiement arrivé trop tard).
+enum Cancellation {
+  /// Équipe désistée par l'organisateur.
+  WITHDRAWN
+  /// Tournoi annulé.
+  TOURNAMENT_CANCELLED
 }
 
 /// Inscription d'une équipe par son responsable (compte connecté). Confirmée,
@@ -611,19 +682,37 @@ model Registration {
   checkoutUrl       String?            @map("checkout_url")
   /// Fin de la place tenue pendant le paiement.
   expiresAt         DateTime?          @map("expires_at") @db.Timestamptz
+  /// Place proposée depuis la liste d'attente : la tenir jusqu'à cette date
+  /// limite de paiement (48 h) ; vide pour une inscription directe.
+  paymentDueAt      DateTime?          @map("payment_due_at") @db.Timestamptz
   paymentIntentId   String?            @map("payment_intent_id")
   paidAt            DateTime?          @map("paid_at") @db.Timestamptz
+  /// Récapitulatif du lendemain envoyé au responsable (lot 26), une seule fois.
+  recapSentAt       DateTime?          @map("recap_sent_at") @db.Timestamptz
   teamId            String?            @unique @map("team_id")
   team              Team?              @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  cancellation      Cancellation?
+  cancelledAt       DateTime?          @map("cancelled_at") @db.Timestamptz
+  /// Lien personnel « Nous sommes arrivés » (convocation, sans connexion).
+  arrivalToken      String             @unique @default(dbgenerated("(gen_random_uuid())::text")) @map("arrival_token")
+  /// Montant à rendre au responsable après une annulation par le club
+  /// (centimes) ; vide ou 0 : rien à rembourser.
+  refundCents       Int?               @map("refund_cents")
+  /// Remboursement passé chez Stripe (le worker le fait, et le rattrape).
+  refundedAt        DateTime?          @map("refunded_at") @db.Timestamptz
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz
 
   @@index([tournamentId, status])
+  /// Offres de la liste d'attente arrivées à échéance (balayage du worker).
+  @@index([status, paymentDueAt])
   @@index([managerId])
   /// Mes équipes paginées : (createdAt, id) décroissants.
   @@index([managerId, createdAt, id])
   /// Tableau organisateur : tri par date ou par nom d'équipe, puis id.
   @@index([tournamentId, createdAt, id])
   @@index([tournamentId, teamName, id])
+  /// Remboursements en attente (rattrapage du worker).
+  @@index([refundedAt, refundCents])
   @@map("registration")
 }
 
@@ -805,4 +894,57 @@ model Photo {
   @@index([tournamentId, createdAt])
   @@index([matchId])
   @@map("photo")
+}
+
+/// Facture d'un pack sponsor, émise au nom du club (lot 15). Figée à
+/// l'émission : vendeur, acheteur et montants ne changent plus.
+model Invoice {
+  id                  String            @id @default(cuid(2))
+  organizationId      String            @map("organization_id")
+  organization        Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  tournamentSponsorId String            @unique @map("tournament_sponsor_id")
+  tournamentSponsor   TournamentSponsor @relation(fields: [tournamentSponsorId], references: [id], onDelete: Restrict)
+  /// Rang dans la suite du club (1, 2, 3…) et numéro affiché (« FA-2026-0001 »).
+  sequence            Int
+  number              String
+  issuedAt            DateTime          @map("issued_at") @db.Timestamptz
+  paidAt              DateTime          @map("paid_at") @db.Timestamptz
+  /// Identité du club et du sponsor au jour de l'émission.
+  seller              Json
+  buyer               Json
+  label               String
+  /// Montants en centimes : hors taxe, TVA (taux en points de base) et TTC.
+  netCents            Int               @map("net_cents")
+  vatRateBp           Int               @map("vat_rate_bp")
+  vatCents            Int               @map("vat_cents")
+  totalCents          Int               @map("total_cents")
+  /// Paiement en ligne (Stripe), vide pour un pack réglé directement au club.
+  paymentIntentId     String?           @map("payment_intent_id")
+  /// Empreinte (SHA-256) du lien de consultation envoyé au sponsor.
+  accessTokenHash     String            @unique @map("access_token_hash")
+
+  @@unique([organizationId, sequence])
+  @@unique([organizationId, number])
+  @@map("invoice")
+}
+
+/// Invitation d'un responsable d'équipe à l'édition suivante d'un tournoi :
+/// une par adresse et par édition. Son jeton sert au lien de désinscription ;
+/// une adresse désinscrite n'est plus invitée par le club.
+model EditionInvite {
+  id             String       @id @default(cuid())
+  token          String       @unique @default(dbgenerated("(gen_random_uuid())::text"))
+  organizationId String       @map("organization_id")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  tournamentId   String       @map("tournament_id")
+  tournament     Tournament   @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  email          String
+  sentAt         DateTime     @default(now()) @map("sent_at") @db.Timestamptz
+  optedOutAt     DateTime?    @map("opted_out_at") @db.Timestamptz
+  /// Email déposé dans la file : une relance du travail ne le renvoie pas.
+  mailedAt       DateTime?    @map("mailed_at") @db.Timestamptz
+
+  @@unique([tournamentId, email])
+  @@index([organizationId, email])
+  @@map("edition_invite")
 }

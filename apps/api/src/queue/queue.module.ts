@@ -10,6 +10,16 @@ export const MAIL_QUEUE = 'mail';
 export const MAINTENANCE_QUEUE = 'maintenance';
 /** File des notifications web push (coup d'envoi, buts, résultats). */
 export const PUSH_QUEUE = 'push';
+/** Liste d'attente : promotion quand une place se libère, échéance des places proposées. */
+export const WAITLIST_QUEUE = 'waitlist';
+/** Remboursements des annulations par le club (désistement, tournoi annulé). */
+export const REFUND_QUEUE = 'refund';
+/** Convocations des équipes : balayage horaire des tournois à J-2. */
+export const CONVOCATION_QUEUE = 'convocation';
+/** Édition suivante : invitation des équipes de l'édition précédente. */
+export const EDITION_QUEUE = 'edition';
+/** Bilans des partenaires : balayage horaire, le lendemain des tournois. */
+export const REPORT_QUEUE = 'sponsor-report';
 
 /**
  * Files BullMQ (ADR-010). Sans REDIS_URL (tests, poste sans Redis), aucune
@@ -57,6 +67,51 @@ export class QueueModule {
             backoff: { type: 'exponential', delay: 60_000 },
             removeOnComplete: 30,
             removeOnFail: 100,
+          },
+        }),
+        BullModule.registerQueue({
+          name: WAITLIST_QUEUE,
+          defaultJobOptions: {
+            attempts: 5,
+            backoff: { type: 'exponential', delay: 5000 },
+            removeOnComplete: 1000,
+            removeOnFail: 5000,
+          },
+        }),
+        BullModule.registerQueue({
+          name: REPORT_QUEUE,
+          defaultJobOptions: {
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 60_000 },
+            removeOnComplete: 30,
+            removeOnFail: 100,
+          },
+        }),
+        BullModule.registerQueue({
+          name: EDITION_QUEUE,
+          defaultJobOptions: {
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 10_000 },
+            removeOnComplete: 100,
+            removeOnFail: 500,
+          },
+        }),
+        BullModule.registerQueue({
+          name: CONVOCATION_QUEUE,
+          defaultJobOptions: {
+            attempts: 3,
+            backoff: { type: 'exponential', delay: 60_000 },
+            removeOnComplete: 100,
+            removeOnFail: 500,
+          },
+        }),
+        BullModule.registerQueue({
+          name: REFUND_QUEUE,
+          defaultJobOptions: {
+            attempts: 6,
+            backoff: { type: 'exponential', delay: 30_000 },
+            removeOnComplete: 1000,
+            removeOnFail: 5000,
           },
         }),
         BullModule.registerQueue({

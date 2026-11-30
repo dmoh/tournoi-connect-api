@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Clock } from '../common/clock.js';
 import { SponsorInvites } from '../sponsorships/sponsor-invites.service.js';
+import { EditionsService } from '../editions/editions.service.js';
 import { keyset, type Page, type PageQuery } from '../common/pagination.js';
 import { parisDate, parisDateTime } from '../common/paris-time.js';
 import { insertWithUniqueSlug, slugify } from '../common/slug.js';
@@ -46,8 +47,8 @@ const FORMATS: Record<CreateTournament['format'], TournamentFormat> = {
 
 /** Statut de la carte organisateur : brouillon, publié (avant ou après le jour J), en cours. */
 function cardStatus(status: TournamentStatus): OrganizerTournament['status'] {
-  if (status === 'DRAFT') {
-    return 'DRAFT';
+  if (status === 'DRAFT' || status === 'CANCELLED') {
+    return status;
   }
   return status === 'IN_PROGRESS' ? 'IN_PROGRESS' : 'PUBLISHED';
 }
@@ -63,6 +64,7 @@ export class OrganizerService {
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
     private readonly invites: SponsorInvites,
+    private readonly editions: EditionsService,
   ) {}
 
   async sponsors(
@@ -81,7 +83,7 @@ export class OrganizerService {
       }),
       this.prisma.tournamentSponsor.findMany({
         where: { tournamentId: tournament.id },
-        include: { sponsor: true },
+        include: { sponsor: true, invoice: { select: { number: true } } },
         orderBy: { id: 'asc' },
         take: MAX_TOURNAMENT_SPONSORS,
       }),
@@ -103,6 +105,24 @@ export class OrganizerService {
     ]);
     const totals = new Map(
       audience.map((a) => [a.tournamentSponsorId, a._sum]),
+    );
+    // Bilan marqué traité pour un partenaire désinscrit : rien n'est parti.
+    const reported = rows.flatMap((r) =>
+      r.reportSentAt && r.sponsor.email ? [r.sponsor.email.toLowerCase()] : [],
+    );
+    const optedOut = new Set(
+      reported.length
+        ? (
+            await this.prisma.editionInvite.findMany({
+              where: {
+                organizationId: tournament.organizationId,
+                email: { in: reported },
+                optedOutAt: { not: null },
+              },
+              select: { email: true },
+            })
+          ).map((i) => i.email)
+        : [],
     );
     return {
       packages: packages
@@ -127,6 +147,15 @@ export class OrganizerService {
           impressions: totals.get(r.id)?.impressions ?? 0,
           clicks: totals.get(r.id)?.clicks ?? 0,
           paidOnline: r.paymentIntentId !== null,
+          invoiceNumber: r.invoice?.number ?? null,
+          billingAddressKnown: r.billingAddress !== null,
+          reportSentAt: r.reportSentAt?.toISOString() ?? null,
+          reportStatus: r.reportSentAt
+            ? optedOut.has(r.sponsor.email?.toLowerCase() ?? '')
+              ? 'OPTED_OUT'
+              : 'SENT'
+            : null,
+          ...(r.status === 'PAID' ? { reportToken: r.reportToken } : {}),
         }))
         .sort(
           (a, b) =>
@@ -160,6 +189,10 @@ export class OrganizerService {
           tournamentId_tier: { tournamentId: tournament.id, tier: input.tier },
         },
       });
+      if (pack) {
+        // Verrou du pack : un renouvellement simultané ne le survend pas.
+        await tx.$executeRaw`SELECT id FROM sponsor_package WHERE id = ${pack.id} FOR UPDATE`;
+      }
       const taken = await tx.tournamentSponsor.count({
         where: {
           tournamentId: tournament.id,
@@ -220,6 +253,9 @@ export class OrganizerService {
         impressions: 0,
         clicks: 0,
         paidOnline: false,
+        invoiceNumber: null,
+        billingAddressKnown: false,
+        reportSentAt: null,
       } satisfies SponsorRow;
     });
     // Lien de paiement personnel, envoyé par email au sponsor s'il a une adresse.
@@ -301,7 +337,14 @@ export class OrganizerService {
         status: { not: 'ARCHIVED' },
         ...page.where,
       },
-      include: { venue: true },
+      include: {
+        venue: true,
+        nextEditions: {
+          orderBy: { startsAt: 'desc' },
+          take: 1,
+          select: { slug: true, startsAt: true },
+        },
+      },
       orderBy: page.orderBy,
       take: page.take,
     });
@@ -317,6 +360,13 @@ export class OrganizerService {
       venueName: t.venue.name,
       categories: t.categories,
       fields: t.fieldCount,
+      nextEdition: t.nextEditions[0]
+        ? {
+            slug: t.nextEditions[0].slug,
+            startsAt: t.nextEditions[0].startsAt.toISOString(),
+          }
+        : null,
+      teamRecapsSentAt: t.teamRecapsSentAt?.toISOString() ?? null,
     }));
   }
 
@@ -337,6 +387,10 @@ export class OrganizerService {
     }
     const startsAt = parisDateTime(input.date, input.startTime);
     const endsAt = parisDateTime(input.date, input.endTime);
+    // Édition suivante : seulement depuis un tournoi du club (sinon 404).
+    const previous = input.previousEdition
+      ? await this.ownTournament(organizationSlug, input.previousEdition.slug)
+      : null;
 
     const base = slugify(input.name) || 'tournoi';
     const taken = await this.prisma.tournament.findMany({
@@ -386,6 +440,7 @@ export class OrganizerService {
               matchMinutes: input.matchMinutes,
               breakMinutes: input.breakMinutes,
               ...(input.rules ? { rankingRules: input.rules } : {}),
+              ...(previous ? { previousEditionId: previous.id } : {}),
               registrationDeadline: new Date(
                 `${input.registrationDeadline}T00:00:00Z`,
               ),
@@ -394,6 +449,16 @@ export class OrganizerService {
           });
         }),
     );
+
+    if (previous && input.previousEdition) {
+      // Packs repris tels quels ; le worker écrit aux équipes et aux
+      // partenaires de l'édition précédente, une seule fois.
+      await this.editions.copyPackages(previous.id, created.id);
+      await this.editions.enqueueInvites(created.id, {
+        teams: input.previousEdition.inviteTeams,
+        sponsors: input.previousEdition.renewSponsors ?? false,
+      });
+    }
 
     return {
       slug: created.slug,
@@ -463,11 +528,16 @@ export class OrganizerService {
       }
       changes.push({ id: match.id, field: slot.field, startsAt });
     }
-    await this.prisma.$transaction(
-      changes.map(({ id, field, startsAt }) =>
+    await this.prisma.$transaction([
+      ...changes.map(({ id, field, startsAt }) =>
         this.prisma.match.update({ where: { id }, data: { field, startsAt } }),
       ),
-    );
+      // Convocations déjà parties : renvoyées une fois le planning stabilisé.
+      this.prisma.tournament.update({
+        where: { id: tournament.id },
+        data: { scheduleChangedAt: this.clock.now() },
+      }),
+    ]);
     return { updated: changes.length };
   }
 }

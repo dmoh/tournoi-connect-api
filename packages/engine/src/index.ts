@@ -13,6 +13,7 @@ export {
 export { generateRoundRobin, type Pairing } from './round-robin.js';
 export {
   rulesFor,
+  FORFEIT_SCORE,
   SPORT_RULES,
   TIEBREAKERS,
   validateRules,
@@ -29,9 +30,26 @@ export {
 } from './schedule.js';
 export {
   computeStandings,
+  computeSwissStandings,
   FOOTBALL_POINTS,
   type GroupResult,
   type GroupStanding,
   type StandingRow,
   type StandingTeam,
+  type SwissStandingRow,
 } from './standings.js';
+export {
+  pairSwissRound,
+  swissRoundCount,
+  type SwissInput,
+  type SwissRound,
+} from './swiss.js';
+export {
+  podium,
+  topScorers,
+  type Goal,
+  type Podium,
+  type PodiumInput,
+  type PodiumMatch,
+  type Scorer,
+} from './podium.js';

@@ -5,9 +5,11 @@ import { Clock } from '../common/clock.js';
 import type { Env } from '../config/env.js';
 import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { InvoicesService } from '../invoices/invoices.service.js';
 import { Mailer } from '../mail/mailer.js';
 import {
   sponsorInvitationMail,
+  sponsorRenewalMail,
   sponsorPaidClubMail,
   sponsorReceiptMail,
 } from '../mail/templates.js';
@@ -15,6 +17,16 @@ import { registrationQuote } from '../registrations/pricing.js';
 import type { InviteLink } from './sponsorships.schemas.js';
 
 type Tx = Prisma.TransactionClient;
+
+/** Renouvellement d'un partenaire de l'édition précédente (email dédié). */
+export interface RenewalContext {
+  previous: string;
+  /** « lundi 8 novembre 2027 » */
+  date: string;
+  venue: string;
+  unsubscribeUrl: string;
+  oneClickUrl: string;
+}
 
 /** Empreinte du lien : seule elle est gardée en base. */
 export const hashToken = (token: string) =>
@@ -30,6 +42,17 @@ export interface SponsorPaidSession {
   sponsorshipId: string;
   /** Adresse saisie sur la page de paiement, pour le reçu. */
   email: string | null;
+  /** Adresse de facturation saisie sur la page de paiement. */
+  billing?: SponsorBilling | null;
+}
+
+/** Adresse de facturation du sponsor (page Stripe), pour la facture du club. */
+export interface SponsorBilling {
+  name: string | null;
+  street: string;
+  postalCode: string;
+  city: string;
+  country: string;
 }
 
 /**
@@ -47,12 +70,14 @@ export class SponsorInvites {
     private readonly clock: Clock,
     private readonly mailer: Mailer,
     private readonly config: ConfigService<Env, true>,
+    private readonly invoices: InvoicesService,
   ) {}
 
   /** Nouveau lien (l'ancien ne marche plus), envoyé au sponsor s'il a une adresse. */
   async issue(
     sponsorshipId: string,
     db: Tx | PrismaService = this.prisma,
+    renewal?: RenewalContext,
   ): Promise<InviteLink> {
     const row = await db.tournamentSponsor.findUnique({
       where: { id: sponsorshipId },
@@ -73,15 +98,32 @@ export class SponsorInvites {
     const pack = row.tournament.packages.find((p) => p.tier === row.tier);
     const emailed = !!row.sponsor.email && row.status === 'INVITED' && !!pack;
     if (emailed) {
+      const totalCents = registrationQuote(pack!.priceCents).totalCents;
       await this.mailer.send(
-        sponsorInvitationMail(row.sponsor.email!, {
-          club: row.tournament.organization.name,
-          tournament: row.tournament.name,
-          sponsor: row.sponsor.name,
-          tier: row.tier,
-          totalCents: registrationQuote(pack!.priceCents).totalCents,
-          url,
-        }),
+        renewal
+          ? // Partenaire de l'an dernier : le même pack, l'édition passée rappelée.
+            sponsorRenewalMail(row.sponsor.email!, {
+              club: row.tournament.organization.name,
+              previous: renewal.previous,
+              tournament: row.tournament.name,
+              sponsor: row.sponsor.name,
+              tier: row.tier,
+              field: row.field,
+              date: renewal.date,
+              venue: renewal.venue,
+              totalCents,
+              url,
+              unsubscribeUrl: renewal.unsubscribeUrl,
+              oneClickUrl: renewal.oneClickUrl,
+            })
+          : sponsorInvitationMail(row.sponsor.email!, {
+              club: row.tournament.organization.name,
+              tournament: row.tournament.name,
+              sponsor: row.sponsor.name,
+              tier: row.tier,
+              totalCents,
+              url,
+            }),
       );
     }
     return { url, emailed };
@@ -130,8 +172,11 @@ export class SponsorInvites {
         status: 'PAID',
         paidAt: now,
         paymentIntentId: session.paymentIntent,
+        ...(session.billing ? { billingAddress: { ...session.billing } } : {}),
       },
     });
+    // Facture du club émise avec le paiement si son identité est complète.
+    const invoice = await this.invoices.issue(tx, row.id);
     const owners = await tx.membership.findMany({
       where: {
         organizationId: row.tournament.organizationId,
@@ -156,12 +201,18 @@ export class SponsorInvites {
         url: this.appUrl(`/t/${row.tournament.slug}`),
       };
       if (receiptTo) {
-        await this.mailer.send(sponsorReceiptMail(receiptTo, info));
+        await this.mailer.send(
+          sponsorReceiptMail(receiptTo, {
+            ...info,
+            invoiceUrl: invoice?.url ?? null,
+          }),
+        );
       }
       for (const owner of owners) {
         await this.mailer.send(
           sponsorPaidClubMail(owner.user.email, {
             ...info,
+            invoiceNumber: invoice?.invoice.number ?? null,
             url: this.appUrl(
               `/organizer/sponsors?t=${encodeURIComponent(row.tournament.slug)}`,
             ),

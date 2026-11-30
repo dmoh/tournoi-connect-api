@@ -1,9 +1,6 @@
 import rateLimit, { normalizeIP } from '@fastify/rate-limit';
 import { HttpException, HttpStatus } from '@nestjs/common';
-import {
-  RouteConfig,
-  type NestFastifyApplication,
-} from '@nestjs/platform-fastify';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type {
   FastifyInstance,
   FastifyReply,
@@ -14,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { AuthKeys, normalizeEmail } from '../auth/auth-keys.js';
 import { AUTH_KEYS } from '../auth/auth.tokens.js';
 import { Clock } from './clock.js';
+import { mergeRouteConfig } from './route-config.js';
 
 /**
  * Ce que compte une limite : l'IP du client (vue à travers Caddy, voir
@@ -59,6 +57,11 @@ export const RATE_LIMITS = {
   vote: [{ key: 'ip', max: 60, windowMs: MINUTE }],
   /** Réactions du direct (emoji). */
   reaction: [{ key: 'ip', max: 120, windowMs: MINUTE }],
+  /**
+   * Scores du direct, sondés toutes les 5 s par chaque page ouverte : 150
+   * spectateurs derrière la même IP (Wi-Fi du club) avant la limite.
+   */
+  live: [{ key: 'ip', max: 1800, windowMs: MINUTE }],
   /** Abonnement d'un navigateur aux notifications. */
   pushSubscribe: [{ key: 'ip', max: 30, windowMs: MINUTE }],
   /** Inscription d'une équipe (Idempotency-Key : les rejeux comptent aussi). */
@@ -78,6 +81,23 @@ export const RATE_LIMITS = {
    * les admins par email. En plus de la limite métier par tournoi et par heure.
    */
   report: [{ key: 'ip', max: 10, windowMs: 10 * MINUTE }],
+  /**
+   * Recherche de communes (saisie au fil de la frappe, géocodeur public de
+   * l'État derrière) : une requête par touche, avec un cache côté API.
+   */
+  places: [{ key: 'ip', max: 120, windowMs: MINUTE }],
+  /**
+   * Calendriers d'équipe : Google Agenda, iCloud et Outlook relisent tous les
+   * abonnements depuis quelques IP partagées ; la limite ne vise que l'abus
+   * (réponses en cache public 5 minutes).
+   */
+  calendar: [{ key: 'ip', max: 1200, windowMs: MINUTE }],
+  /** Lien d'arrivée d'une équipe (jour J), sans connexion. */
+  arrival: [{ key: 'ip', max: 30, windowMs: MINUTE }],
+  /** Désinscription des invitations aux nouvelles éditions (lien d'email). */
+  editionOptOut: [{ key: 'ip', max: 30, windowMs: MINUTE }],
+  /** Page de bilan d'un partenaire (lien d'email). */
+  sponsorReport: [{ key: 'ip', max: 60, windowMs: MINUTE }],
   /** Invitations d'un club, en plus de la limite métier par club. */
   invitation: [{ key: 'ip', max: 20, windowMs: MINUTE }],
 } as const satisfies Record<string, readonly RateLimit[]>;
@@ -93,7 +113,7 @@ declare module 'fastify' {
 
 /** Applique à la route les limites nommées de RATE_LIMITS. */
 export const RateLimited = (policy: RateLimitPolicy): MethodDecorator =>
-  RouteConfig({ rateLimitPolicy: policy });
+  mergeRouteConfig({ rateLimitPolicy: policy });
 
 export interface RateLimitSettings {
   /**
