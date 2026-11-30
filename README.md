@@ -135,6 +135,10 @@ Préfixe `/api/v1` ; détail et schémas dans Swagger (`/api/docs`) et `apps/api
 
 Quand le tournoi est complet, l'inscription part en `WAITLISTED` sans paiement. Dès qu'une place se libère (page de paiement expirée, désistement, compte supprimé, tournoi agrandi), l'API dépose une tâche dans la file `waitlist` et le worker (`WaitlistProcessor`) promeut la plus ancienne équipe en attente sous le verrou du tournoi, jamais au-delà de la capacité : inscrite aussitôt si le tournoi est gratuit, sinon place tenue 48 heures (`paymentDueAt`) avec email et push au responsable, qui paie depuis Mes équipes (`POST /registrations/:id/checkout`, page Stripe de 31 minutes) ou renonce (`decline`). À l'échéance, une tâche différée fait expirer l'offre et promeut la suivante ; un balayage toutes les dix minutes rattrape les places rendues sans webhook. L'organisateur voit le rang et l'échéance dans le tableau des inscriptions et peut promouvoir à la main. Rien n'est encaissé avant la promotion.
 
+## Rappels avant les matchs
+
+Toutes les minutes, le worker (`MatchRemindersProcessor`, file `match-reminder`) cherche les matchs à venir qui commencent dans les 15 minutes, dans un tournoi qui se joue (inscriptions ouvertes ou closes, en cours), non masqué, avec au moins une équipe connue. Il prévient les appareils qui suivent le tournoi ou l'une des équipes et qui gardent la préférence « coup d'envoi » : « Match dans 12 min », les équipes, le terrain et l'heure, avec un lien vers la page du match. La colonne `match.reminder_sent_for` retient l'horaire rappelé, réservé dans la même requête que la lecture : un match n'est rappelé qu'une fois, même si deux balayages se croisent, et de nouveau s'il est replanifié. Un match commencé en avance n'est plus rappelé.
+
 ## Pagination
 
 Toutes les listes qui grandissent avec l'usage sont paginées par curseur (`apps/api/src/common/pagination.ts`) ; les autres ont une borne explicite (`take`). Aucune lecture sans limite d'une table qui grandit.

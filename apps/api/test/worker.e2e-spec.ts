@@ -27,6 +27,8 @@ describe('Worker (e2e)', () => {
       await import('../src/audience/audience.processor.js');
     const { WaitlistProcessor } =
       await import('../src/registrations/waitlist.processor.js');
+    const { MatchRemindersProcessor } =
+      await import('../src/push/match-reminders.processor.js');
 
     const moduleRef = await Test.createTestingModule({
       imports: [WorkerModule],
@@ -37,6 +39,7 @@ describe('Worker (e2e)', () => {
       PushProcessor,
       AudienceProcessor,
       WaitlistProcessor,
+      MatchRemindersProcessor,
     ]) {
       expect(moduleRef.get(processor)).toBeInstanceOf(processor);
     }

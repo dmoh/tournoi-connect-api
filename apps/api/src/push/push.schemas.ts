@@ -53,7 +53,8 @@ export type PushConfig = z.infer<typeof pushConfigSchema>;
 
 /** Notification de match, déposée dans la file du worker. */
 export interface MatchNotification {
-  kind: 'kickoff' | 'goal' | 'result';
+  /** `soon` : rappel avant le coup d'envoi, sous la préférence « coup d'envoi ». */
+  kind: 'soon' | 'kickoff' | 'goal' | 'result';
   tournamentSlug: string;
   matchCode: string;
   homeTeam: string | null;

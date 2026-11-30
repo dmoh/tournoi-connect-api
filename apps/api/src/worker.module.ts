@@ -8,6 +8,7 @@ import { SponsorReportsProcessor } from './reports/sponsor-reports.processor.js'
 import { MailProcessor } from './mail/mail.processor.js';
 import { MaintenanceModule } from './maintenance/maintenance.module.js';
 import { MaintenanceProcessor } from './maintenance/maintenance.processor.js';
+import { MatchRemindersProcessor } from './push/match-reminders.processor.js';
 import { PushProcessor } from './push/push.processor.js';
 import { RefundProcessor } from './registrations/refund.processor.js';
 import { RegistrationsModule } from './registrations/registrations.module.js';
@@ -27,6 +28,7 @@ import { WaitlistProcessor } from './registrations/waitlist.processor.js';
         SponsorReportsProcessor,
         MailProcessor,
         MaintenanceProcessor,
+        MatchRemindersProcessor,
         PushProcessor,
         RefundProcessor,
         WaitlistProcessor,
