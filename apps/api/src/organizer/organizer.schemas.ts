@@ -266,6 +266,13 @@ export type NextEdition = z.infer<typeof nextEditionSchema>;
  * match restant le même.
  */
 export const scheduleSchema = z.object({
+  /**
+   * `changedAt` de la vue sur laquelle le planning a été préparé (GET
+   * …/schedule), null si elle n'en avait pas. Si le planning a changé depuis,
+   * la publication est refusée (409) au lieu de défaire les changements des
+   * autres. Absent : pas de comparaison (anciens clients).
+   */
+  expectedChangedAt: z.iso.datetime({ offset: true }).nullable().optional(),
   slots: z
     .array(
       z.object({

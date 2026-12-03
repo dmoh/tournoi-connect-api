@@ -505,7 +505,9 @@ export class OrganizerService {
    * bougent ; un match inconnu du tournoi répond 404, un match commencé ou
    * terminé 409. Les écritures prennent le verrou du planning du tournoi
    * (ADR-018) ; les conflits ne sont pas revalidés ici, contrairement aux
-   * déplacements (moveMatches).
+   * déplacements (moveMatches). Avec `expectedChangedAt`, un planning changé
+   * depuis la vue de l'écran (déplacement d'un autre organisateur, tirage)
+   * répond 409 sans rien écrire : une vue périmée ne publie plus en silence.
    */
   async saveSchedule(
     organizationSlug: string,
@@ -514,6 +516,20 @@ export class OrganizerService {
   ): Promise<ScheduleResult> {
     return this.prisma.$transaction(async (tx) => {
       const tournament = await this.lockSchedule(tx, organizationSlug, slug);
+      if (input.expectedChangedAt !== undefined) {
+        // Lu sous le verrou : l'écriture précédente est déjà visible.
+        const { scheduleChangedAt } = await tx.tournament.findUniqueOrThrow({
+          where: { id: tournament.id },
+          select: { scheduleChangedAt: true },
+        });
+        const expected =
+          input.expectedChangedAt === null
+            ? null
+            : new Date(input.expectedChangedAt).getTime();
+        if ((scheduleChangedAt?.getTime() ?? null) !== expected) {
+          throw new ConflictException(SCHEDULE_PROBLEMS.STALE);
+        }
+      }
       const matches = await tx.match.findMany({
         where: { tournamentId: tournament.id },
         select: {

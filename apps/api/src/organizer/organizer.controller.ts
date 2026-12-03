@@ -217,7 +217,10 @@ export class OrganizerController {
   @ApiNotFoundResponse({
     description: 'Tournoi ou match hors de l’organisation',
   })
-  @ApiConflictResponse({ description: 'Match déjà commencé' })
+  @ApiConflictResponse({
+    description:
+      'Match déjà commencé, ou planning changé depuis `expectedChangedAt`',
+  })
   saveSchedule(
     @Req() req: OrganizerRequest,
     @Param('slug') slug: string,

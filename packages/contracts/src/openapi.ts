@@ -5987,6 +5987,8 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** Format: date-time */
+                    expectedChangedAt?: string | null;
                     slots: {
                         match: string;
                         field: string;
@@ -6020,7 +6022,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Match déjà commencé */
+            /** @description Match déjà commencé, ou planning changé depuis `expectedChangedAt` */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -351,6 +351,57 @@ describe('Planning glisser-déposer (e2e)', () => {
     expect(atNoon).toBe(1);
   });
 
+  describe('publication (PUT) avec expectedChangedAt', () => {
+    const put = (payload: object) =>
+      app.inject({
+        method: 'PUT',
+        url: URL,
+        headers: { authorization: `Bearer ${token}` },
+        payload,
+      });
+
+    it('refuse une vue périmée (409) sans défaire le déplacement d’un autre', async () => {
+      // A lit le planning (jamais changé), puis B déplace b6.
+      const seen = (await get()).json<{ changedAt: string | null }>();
+      expect(seen.changedAt).toBeNull();
+      expect((await move('b6', pos(T2, 11, 30), pos(T2, 12))).statusCode).toBe(
+        200,
+      );
+      // A publie sa vue d'avant : b6 reviendrait à 11 h 30 sans le refus.
+      expectProblem(
+        await put({
+          expectedChangedAt: seen.changedAt,
+          slots: [{ match: 'b6', ...pos(T2, 11, 30) }],
+        }),
+        409,
+        SCHEDULE_PROBLEMS.STALE,
+      );
+      expect((await dbMatch('b6')).startsAt.toISOString()).toBe(
+        '2026-11-09T11:00:00.000Z',
+      );
+    });
+
+    it('publie quand la vue est à jour, et sans précondition (anciens clients)', async () => {
+      expect((await move('b6', pos(T2, 11, 30), pos(T2, 12))).statusCode).toBe(
+        200,
+      );
+      const fresh = (await get()).json<{ changedAt: string }>();
+      expect(fresh.changedAt).toBe(DEMO_NOW.toISOString());
+      const res = await put({
+        expectedChangedAt: fresh.changedAt,
+        slots: [{ match: 'b6', ...pos(T2, 12, 30) }],
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ updated: 1 });
+      expect(
+        (await put({ slots: [{ match: 'b6', ...pos(T2, 13) }] })).statusCode,
+      ).toBe(200);
+      expect((await dbMatch('b6')).startsAt.toISOString()).toBe(
+        '2026-11-09T12:00:00.000Z',
+      );
+    });
+  });
+
   it('valide la requête : un match une fois, 20 déplacements au plus (400)', async () => {
     const twice = await patch({
       moves: [
