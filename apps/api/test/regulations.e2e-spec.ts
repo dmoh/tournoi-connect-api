@@ -209,6 +209,16 @@ describe('Règlement du tournoi (e2e)', () => {
         generated: true,
         version: 3,
       });
+      // Chaque version, le modèle du moment compris, est figée.
+      const versions = await prisma.regulationsVersion.findMany({
+        where: { tournament: { slug: OWN } },
+        orderBy: { version: 'asc' },
+      });
+      expect(versions.map((v) => [v.version, v.text])).toEqual([
+        [1, text],
+        [2, `${text}\n\n- Forfait : 3-0.`],
+        [3, back.json().template],
+      ]);
     });
 
     it('refuse un texte vide, trop long ou mal formé (400)', async () => {
@@ -323,6 +333,108 @@ describe('Règlement du tournoi (e2e)', () => {
       expect(
         (await register(lea, { ...form, regulationsVersion: 2 })).statusCode,
       ).toBe(201);
+    });
+
+    /** Texte figé d'une version, lu par un administrateur du club de SAVED. */
+    const frozenVersion = async (version: number | string, token?: string) =>
+      app.inject({
+        method: 'GET',
+        url: `/api/v1/organizer/tournaments/${SAVED}/regulations/versions/${version}`,
+        headers: {
+          authorization: `Bearer ${token ?? (await login(app, 'multi@example.org'))}`,
+          'x-organization': 'stade-du-mont-blanc',
+        },
+      });
+
+    it('retrouve le texte accepté en v1 après l’enregistrement d’une v2', async () => {
+      const lea = await login(app, 'lea@example.com');
+      const v1 = (await publicRegulations(SAVED)).json<{ text: string }>().text;
+      expect(
+        (await register(lea, { ...form, regulationsVersion: 1 })).statusCode,
+      ).toBe(201);
+
+      const multi = await login(app, 'multi@example.org');
+      const saved = await app.inject({
+        method: 'PUT',
+        url: `/api/v1/organizer/tournaments/${SAVED}/regulations`,
+        headers: {
+          authorization: `Bearer ${multi}`,
+          'x-organization': 'stade-du-mont-blanc',
+        },
+        payload: { text: '# Nouveau règlement\n\nAucun remboursement.' },
+      });
+      expect(saved.json().version).toBe(2);
+
+      const accepted = await frozenVersion(1, multi);
+      expect(accepted.statusCode, accepted.body).toBe(200);
+      expect(accepted.json()).toMatchObject({
+        version: 1,
+        text: v1,
+        createdAt: '2026-10-20T16:00:00.000Z',
+      });
+      expect(accepted.json().blocks[0]).toMatchObject({ type: 'heading' });
+      expect((await frozenVersion(2, multi)).json().text).toBe(
+        '# Nouveau règlement\n\nAucun remboursement.',
+      );
+      // Version jamais figée, invalide, ou tournoi d'un autre club.
+      expect((await frozenVersion(3, multi)).statusCode).toBe(404);
+      expect((await frozenVersion('x', multi)).statusCode).toBe(400);
+      expect((await frozenVersion(1, owner)).statusCode).toBe(404);
+    });
+
+    it('fige le modèle à la première inscription ; modifié, il prend la version suivante', async () => {
+      await prisma.tournament.update({
+        where: { slug: SAVED },
+        data: { regulationsText: null, regulationsVersion: 0 },
+      });
+      await prisma.regulationsVersion.deleteMany({
+        where: { tournament: { slug: SAVED } },
+      });
+      const lea = await login(app, 'lea@example.com');
+      const template = (await publicRegulations(SAVED)).json<{
+        text: string;
+      }>().text;
+      expect(
+        (await register(lea, { ...form, regulationsVersion: 0 })).statusCode,
+      ).toBe(201);
+      expect((await frozenVersion(0)).json().text).toBe(template);
+
+      // Réglage modifié : le modèle change, donc sa version aussi.
+      await prisma.tournament.update({
+        where: { slug: SAVED },
+        data: { matchMinutes: 25 },
+      });
+      const changed = (await publicRegulations(SAVED)).json();
+      expect(changed).toMatchObject({ generated: true, version: 1 });
+      expect(changed.text).toContain('**25 minutes**');
+      const invite = await app.inject({
+        method: 'GET',
+        url: `/api/v1/public/registrations/${SAVED}`,
+      });
+      expect(invite.json().regulationsVersion).toBe(1);
+
+      const tom = await login(app, 'tom@example.com');
+      expect(
+        (
+          await register(tom, {
+            ...form,
+            teamName: 'Les Lynx',
+            regulationsVersion: 0,
+          })
+        ).statusCode,
+      ).toBe(409);
+      expect(
+        (
+          await register(tom, {
+            ...form,
+            teamName: 'Les Lynx',
+            regulationsVersion: 1,
+          })
+        ).statusCode,
+      ).toBe(201);
+      // La v0 garde le texte accepté par la première équipe.
+      expect((await frozenVersion(0)).json().text).toBe(template);
+      expect((await frozenVersion(1)).json().text).toBe(changed.text);
     });
 
     it('exige toujours l’acceptation du règlement (400)', async () => {

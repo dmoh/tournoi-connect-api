@@ -27,9 +27,12 @@ import {
 import {
   organizerRegulationsSchema,
   publicRegulationsSchema,
+  regulationsVersionParamSchema,
+  regulationsVersionSchema,
   saveRegulationsSchema,
   type OrganizerRegulations,
   type PublicRegulations,
+  type RegulationsVersionView,
   type SaveRegulations,
 } from './regulations.schemas.js';
 import { RegulationsService } from './regulations.service.js';
@@ -79,6 +82,25 @@ export class OrganizerRegulationsController {
     @Param('slug') slug: string,
   ): Promise<OrganizerRegulations> {
     return this.service.organizerRegulations(req.organizationSlug!, slug);
+  }
+
+  @Get('tournaments/:slug/regulations/versions/:version')
+  @ApiOperation({
+    summary:
+      'Texte figé d’une version du règlement, celle qu’une équipe a acceptée à son inscription (administrateur)',
+  })
+  @ApiOkResponse({ schema: openApi(regulationsVersionSchema) })
+  @ApiBadRequestResponse({ description: 'Version invalide' })
+  @ApiNotFoundResponse({
+    description: 'Tournoi hors de l’organisation, ou version jamais figée',
+  })
+  version(
+    @Req() req: OrganizerRequest,
+    @Param('slug') slug: string,
+    @Param('version', { schema: regulationsVersionParamSchema })
+    version: number,
+  ): Promise<RegulationsVersionView> {
+    return this.service.organizerVersion(req.organizationSlug!, slug, version);
   }
 
   @Put('tournaments/:slug/regulations')

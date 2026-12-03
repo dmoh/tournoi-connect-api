@@ -1423,6 +1423,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organizer/tournaments/{slug}/regulations/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Texte figé d’une version du règlement, celle qu’une équipe a acceptée à son inscription (administrateur) */
+        get: operations["OrganizerRegulationsController_version_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/push/config": {
         parameters: {
             query?: never;
@@ -7255,6 +7272,87 @@ export interface operations {
                 content?: never;
             };
             /** @description Tournoi hors de l’organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizerRegulationsController_version_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Club concerné (slug), si le compte en a plusieurs */
+                "X-Organization"?: string;
+            };
+            path: {
+                slug: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        version: number;
+                        text: string;
+                        blocks: ({
+                            /** @enum {string} */
+                            type: "heading";
+                            level: 1 | 2 | 3;
+                            content: {
+                                text: string;
+                                /** @enum {boolean} */
+                                strong?: true;
+                                href?: string;
+                            }[];
+                        } | {
+                            /** @enum {string} */
+                            type: "paragraph";
+                            content: {
+                                text: string;
+                                /** @enum {boolean} */
+                                strong?: true;
+                                href?: string;
+                            }[];
+                        } | {
+                            /** @enum {string} */
+                            type: "list";
+                            ordered: boolean;
+                            items: {
+                                text: string;
+                                /** @enum {boolean} */
+                                strong?: true;
+                                href?: string;
+                            }[][];
+                        })[];
+                        /** Format: date-time */
+                        createdAt: string;
+                    };
+                };
+            };
+            /** @description Version invalide */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi hors de l’organisation, ou version jamais figée */
             404: {
                 headers: {
                     [name: string]: unknown;

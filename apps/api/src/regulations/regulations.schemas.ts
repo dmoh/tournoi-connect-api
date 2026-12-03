@@ -40,7 +40,10 @@ export const regulationsSchema = z.object({
   blocks: z.array(regulationsBlockSchema),
   /** Vrai : rien n'est enregistré, c'est le modèle tiré des réglages. */
   generated: z.boolean(),
-  /** Version acceptée à l'inscription ; 0 : le modèle, jamais enregistré. */
+  /**
+   * Version acceptée à l'inscription, qui désigne toujours ce même texte
+   * (0 : le premier modèle généré, jamais enregistré par le club).
+   */
   version: z.number().int(),
   /** Dernier enregistrement par le club, null pour le modèle jamais modifié. */
   updatedAt: z.iso.datetime({ offset: true }).nullable(),
@@ -57,6 +60,23 @@ export const organizerRegulationsSchema = regulationsSchema.extend({
   template: z.string(),
 });
 
+/** Texte figé d'une version, celle qu'une équipe a acceptée (club). */
+export const regulationsVersionSchema = z.object({
+  version: z.number().int(),
+  /** Texte en markdown limité, tel qu'il était en vigueur. */
+  text: z.string(),
+  blocks: z.array(regulationsBlockSchema),
+  /** Date à laquelle ce texte a été figé. */
+  createdAt: z.iso.datetime({ offset: true }),
+});
+
+/** Version demandée (paramètre de route). */
+export const regulationsVersionParamSchema = z.coerce
+  .number()
+  .int()
+  .min(0)
+  .max(2_147_483_647);
+
 /**
  * Enregistrement du règlement par le club ; null : revenir au modèle généré.
  * Un texte identique au texte enregistré ne change pas la version.
@@ -69,3 +89,4 @@ export type RegulationsView = z.infer<typeof regulationsSchema>;
 export type PublicRegulations = z.infer<typeof publicRegulationsSchema>;
 export type OrganizerRegulations = z.infer<typeof organizerRegulationsSchema>;
 export type SaveRegulations = z.infer<typeof saveRegulationsSchema>;
+export type RegulationsVersionView = z.infer<typeof regulationsVersionSchema>;
