@@ -95,6 +95,28 @@ describe('regulationsTemplate', () => {
     expect(volley).toContain('Sport : volley-ball.');
   });
 
+  it('au système suisse, annonce le Buchholz avant les critères du tournoi', () => {
+    const swiss = regulationsTemplate({ ...football, format: 'SWISS' });
+    // Même ordre que computeSwissStandings : points, Buchholz, puis critères.
+    expect(swiss).toMatch(
+      /1\. le Buchholz \(total des points des adversaires rencontrés\) ;\n2\. les matchs entre les équipes à égalité/,
+    );
+    expect(swiss).toContain(
+      'en évitant autant que possible d’affronter deux fois la même équipe',
+    );
+    expect(swiss).not.toContain('sans jamais');
+    // Sans critère du club, le Buchholz départage quand même.
+    const bare = regulationsTemplate({
+      ...football,
+      format: 'SWISS',
+      rules: { ...SPORT_RULES.football, tiebreakers: [] },
+    });
+    expect(bare).toContain(
+      '1. le Buchholz (total des points des adversaires rencontrés).',
+    );
+    expect(regulationsTemplate(football)).not.toContain('Buchholz');
+  });
+
   it('reprend les conditions de remboursement des CGV, ou la gratuité', () => {
     const paid = regulationsTemplate(football);
     // Espace insécable avant le symbole (Intl fr-FR).

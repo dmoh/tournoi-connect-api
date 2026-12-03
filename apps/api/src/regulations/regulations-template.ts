@@ -54,16 +54,21 @@ const KNOCKOUT_DRAW: Record<Sport, string> = {
     'le vainqueur est désigné selon les modalités annoncées par l’organisateur avant la compétition',
 };
 
-const TIEBREAKER_LABEL: Record<Tiebreaker, (unit: [string, string]) => string> =
-  {
-    headToHead: () =>
-      'les matchs entre les équipes à égalité (points, puis différence, puis total marqué dans ces seuls matchs)',
-    difference: ([unit]) =>
-      `la différence générale (${unit} marqués − encaissés)`,
-    scored: ([unit]) => `le plus grand nombre de ${unit} marqués`,
-    wins: () => 'le plus grand nombre de victoires',
-    conceded: ([unit]) => `le plus petit nombre de ${unit} encaissés`,
-  };
+type TiebreakLabel = Tiebreaker | 'buchholz';
+
+const TIEBREAKER_LABEL: Record<
+  TiebreakLabel,
+  (unit: [string, string]) => string
+> = {
+  buchholz: () => 'le Buchholz (total des points des adversaires rencontrés)',
+  headToHead: () =>
+    'les matchs entre les équipes à égalité (points, puis différence, puis total marqué dans ces seuls matchs)',
+  difference: ([unit]) =>
+    `la différence générale (${unit} marqués − encaissés)`,
+  scored: ([unit]) => `le plus grand nombre de ${unit} marqués`,
+  wins: () => 'le plus grand nombre de victoires',
+  conceded: ([unit]) => `le plus petit nombre de ${unit} encaissés`,
+};
 
 const DAY = new Intl.DateTimeFormat('fr-FR', {
   timeZone: 'Europe/Paris',
@@ -105,14 +110,20 @@ function formatSection(s: RegulationsSettings): string[] {
       ];
     case 'SWISS':
       return [
-        'Le tournoi se joue au système suisse : à chaque ronde, chaque équipe rencontre une équipe au bilan proche du sien, sans jamais affronter deux fois la même. Une équipe sans adversaire lors d’une ronde est exempte et compte une victoire.',
+        'Le tournoi se joue au système suisse : à chaque ronde, chaque équipe rencontre une équipe au bilan proche du sien, en évitant autant que possible d’affronter deux fois la même équipe. Une équipe sans adversaire lors d’une ronde est exempte et compte une victoire.',
       ];
   }
 }
 
 function rankingSection(s: RegulationsSettings): string[] {
   const unit = SCORE_UNIT[s.sport];
-  const { points, losingBonus, tiebreakers } = s.rules;
+  const { points, losingBonus } = s.rules;
+  // Le système suisse départage d'abord au Buchholz, puis par les critères
+  // du tournoi (moteur : computeSwissStandings).
+  const tiebreakers: TiebreakLabel[] = [
+    ...(s.format === 'SWISS' ? (['buchholz'] as const) : []),
+    ...s.rules.tiebreakers,
+  ];
   const lines = [
     'Chaque match rapporte :',
     '',
