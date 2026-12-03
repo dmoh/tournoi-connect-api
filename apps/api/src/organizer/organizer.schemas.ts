@@ -266,6 +266,13 @@ export type NextEdition = z.infer<typeof nextEditionSchema>;
  * match restant le même.
  */
 export const scheduleSchema = z.object({
+  /**
+   * `changedAt` de la vue sur laquelle le planning a été préparé (GET
+   * …/schedule), null si elle n'en avait pas. Si le planning a changé depuis,
+   * la publication est refusée (409) au lieu de défaire les changements des
+   * autres. Absent : pas de comparaison (anciens clients).
+   */
+  expectedChangedAt: z.iso.datetime({ offset: true }).nullable().optional(),
   slots: z
     .array(
       z.object({
@@ -290,3 +297,84 @@ export const scheduleResultSchema = z.object({
 
 export type Schedule = z.infer<typeof scheduleSchema>;
 export type ScheduleResult = z.infer<typeof scheduleResultSchema>;
+
+/** Créneau d'un match : terrain et heure de début en minutes depuis minuit (heure de Paris). */
+const slotPositionSchema = z.object({
+  field: z.string().trim().min(1).max(40),
+  minutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60 - 1),
+});
+
+/**
+ * Déplacements du planning par glisser-déposer : chaque match quitte `from`
+ * (la position que l'écran a vue) pour `to`, le jour du match restant le
+ * même. Une annulation est le même déplacement, origine et destination
+ * inversées ; un échange de deux matchs part en une seule requête.
+ */
+export const scheduleMovesSchema = z.object({
+  moves: z
+    .array(
+      z.object({
+        /** Identifiant court du match (« a5 »). */
+        match: z.string().min(1).max(20),
+        from: slotPositionSchema,
+        to: slotPositionSchema,
+      }),
+    )
+    .min(1)
+    .max(20)
+    .refine(
+      (moves) => new Set(moves.map((m) => m.match)).size === moves.length,
+      'Un match ne figure qu’une fois.',
+    ),
+});
+
+/** Planning d'un tournoi tel qu'en base, pour la grille de l'écran 07. */
+export const scheduleViewSchema = z.object({
+  matchMinutes: z.number().int(),
+  breakMinutes: z.number().int(),
+  /** Terrains des matchs et « Terrain 1 » à « Terrain N » du tournoi, triés. */
+  fields: z.array(z.string()),
+  /** Dernier changement du planning, sinon null. */
+  changedAt: z.iso.datetime({ offset: true }).nullable(),
+  /** Matchs triés par heure de début, puis par code. */
+  slots: z.array(
+    z.object({
+      match: z.string(),
+      field: z.string(),
+      /** Heure de début en minutes depuis minuit, heure de Paris. */
+      minutes: z.number().int(),
+      /** Jour du match (AAAA-MM-JJ), heure de Paris. */
+      day: z.string(),
+      status: z.enum(['SCHEDULED', 'LIVE', 'FINISHED']),
+      /** Match à venir d'un tournoi ni annulé, ni terminé, ni archivé. */
+      movable: z.boolean(),
+      /** Codes des équipes connues du match. */
+      teams: z.array(z.string()),
+      /** Matchs qui doivent être terminés avant celui-ci. */
+      dependsOn: z.array(z.string()),
+    }),
+  ),
+});
+
+export type ScheduleMoves = z.infer<typeof scheduleMovesSchema>;
+export type ScheduleView = z.infer<typeof scheduleViewSchema>;
+
+/**
+ * Détails problem+json des déplacements du planning, repris mot pour mot
+ * par la PWA pour reconnaître chaque refus (statut et détail exacts).
+ */
+export const SCHEDULE_PROBLEMS = {
+  STALE: 'Le planning a changé entre-temps : rechargez-le.',
+  LOCKED: 'Un match commencé ou terminé ne change plus de créneau.',
+  CLOSED: 'Ce tournoi est clos : son planning ne change plus.',
+  FIELD_BUSY: 'Ce terrain est déjà occupé sur ce créneau.',
+  TEAM_BUSY: 'Une équipe de ce match joue déjà sur ce créneau.',
+  ORDER:
+    'Ce match doit se jouer après les matchs dont il dépend et avant ceux qui en dépendent.',
+  UNKNOWN_FIELD: 'Ce terrain n’existe pas dans ce tournoi.',
+  OUT_OF_DAY: 'Le match doit finir avant minuit.',
+} as const;
