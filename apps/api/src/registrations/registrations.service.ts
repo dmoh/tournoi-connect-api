@@ -164,6 +164,7 @@ export class RegistrationsService {
       paymentsReady:
         tournament.feeCents === 0 ||
         (this.stripe.enabled && tournament.organization.stripeChargesEnabled),
+      regulationsVersion: tournament.regulationsVersion,
     };
   }
 
@@ -221,6 +222,14 @@ export class RegistrationsService {
       const fresh = await tx.tournament.findUniqueOrThrow({
         where: { id: tournament.id },
       });
+      if (
+        input.regulationsVersion !== undefined &&
+        input.regulationsVersion !== fresh.regulationsVersion
+      ) {
+        throw new ConflictException(
+          'Le règlement du tournoi vient d’être modifié : relisez-le avant de vous inscrire.',
+        );
+      }
       const full = (await occupiedPlaces(tx, fresh, now)) >= fresh.maxTeams;
       const created = await tx.registration.create({
         data: {
@@ -234,6 +243,9 @@ export class RegistrationsService {
           status: full ? 'WAITLISTED' : paid ? 'PENDING_PAYMENT' : 'CONFIRMED',
           ...quote,
           idempotencyKey,
+          // Preuve d'acceptation : la version lue sous le verrou du tournoi.
+          regulationsAcceptedAt: now,
+          regulationsVersion: fresh.regulationsVersion,
           ...(paid && !full
             ? { expiresAt: new Date(now.getTime() + HOLD_MINUTES * 60_000) }
             : {}),
@@ -842,6 +854,13 @@ export class RegistrationsService {
         ? { paymentDueAt: r.paymentDueAt.toISOString() }
         : {}),
       ...cancellationView(r),
+      regulations:
+        r.regulationsAcceptedAt && r.regulationsVersion !== null
+          ? {
+              acceptedAt: r.regulationsAcceptedAt.toISOString(),
+              version: r.regulationsVersion,
+            }
+          : null,
       createdAt: r.createdAt.toISOString(),
     };
   }

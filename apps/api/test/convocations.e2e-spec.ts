@@ -107,6 +107,9 @@ describe('Convocations des équipes (e2e)', () => {
     );
     expect(mail?.text).toMatch(/\d+ h \d{2} · Terrain 2 · contre 2e poule B/);
     expect(mail?.text).toContain(`/t/${SLUG}/agenda?team=${team.code}`);
+    expect(mail?.text).toContain('Le règlement du tournoi : http');
+    expect(mail?.text).toContain(`/t/${SLUG}/reglement`);
+    expect(mail?.html).toContain(`/t/${SLUG}/reglement`);
     expect(mail?.text).toContain(
       'https://www.google.com/maps/dir/?api=1&destination=',
     );
