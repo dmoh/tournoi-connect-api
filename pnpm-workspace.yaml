@@ -11,7 +11,7 @@ overrides:
   'cross-spawn@>=7.0.0 <7.1.0': 7.1.0
   # GHSA-cf2h-pxjq-68xw (compilation quadratique, élevée) : minimatch >=11.0.0 <=11.0.6, tiré par
   # @fastify/static > glob. Seule la ligne 11 est visée : minimatch 5 (hors avis) reste intact.
-  'minimatch@>=11.0.0 <11.0.7': 11.0.7
+  'minimatch@>=11.0.0 <11.0.8': 11.0.8
 minimumReleaseAgeExclude:
   - '@nestjs/common@12.4.2'
   - '@nestjs/core@12.4.2'
