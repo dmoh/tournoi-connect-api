@@ -2,30 +2,41 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
+import {
+  scheduleDependencies,
+  slotViolations,
+  type SlotState,
+  type SlotViolationKind,
+} from '@dmoh/tournoi-connect-engine';
 import { Clock } from '../common/clock.js';
 import { SponsorInvites } from '../sponsorships/sponsor-invites.service.js';
 import { EditionsService } from '../editions/editions.service.js';
 import { keyset, type Page, type PageQuery } from '../common/pagination.js';
-import { parisDate, parisDateTime } from '../common/paris-time.js';
+import { parisDate, parisDateTime, parisTime } from '../common/paris-time.js';
 import { insertWithUniqueSlug, slugify } from '../common/slug.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import type {
   TournamentFormat,
   TournamentStatus,
 } from '../generated/prisma/enums.js';
 import { PrismaService } from '../database/prisma.service.js';
-import type {
-  CreatePost,
-  CreateTournament,
-  CreatedPost,
-  InviteSponsor,
-  InvitedSponsor,
-  OrganizerSponsors,
-  OrganizerTournament,
-  Schedule,
-  ScheduleResult,
-  SponsorRow,
-  UpdateSponsor,
+import {
+  SCHEDULE_PROBLEMS,
+  type CreatePost,
+  type CreateTournament,
+  type CreatedPost,
+  type InviteSponsor,
+  type InvitedSponsor,
+  type OrganizerSponsors,
+  type OrganizerTournament,
+  type Schedule,
+  type ScheduleMoves,
+  type ScheduleResult,
+  type ScheduleView,
+  type SponsorRow,
+  type UpdateSponsor,
 } from './organizer.schemas.js';
 
 const TIER_ORDER = { GOLD: 0, SILVER: 1, BRONZE: 2, FIELD: 3 } as const;
@@ -490,54 +501,316 @@ export class OrganizerService {
   }
 
   /**
-   * Publie le planning : seuls les matchs encore à venir bougent ; un match
-   * inconnu du tournoi répond 404, un match commencé ou terminé 409.
+   * Publie un planning complet (régénéré) : seuls les matchs encore à venir
+   * bougent ; un match inconnu du tournoi répond 404, un match commencé ou
+   * terminé 409. Les écritures prennent le verrou du planning du tournoi
+   * (ADR-018) ; les conflits ne sont pas revalidés ici, contrairement aux
+   * déplacements (moveMatches).
    */
   async saveSchedule(
     organizationSlug: string,
     slug: string,
     input: Schedule,
   ): Promise<ScheduleResult> {
-    const tournament = await this.prisma.tournament.findFirst({
+    return this.prisma.$transaction(async (tx) => {
+      const tournament = await this.lockSchedule(tx, organizationSlug, slug);
+      const matches = await tx.match.findMany({
+        where: { tournamentId: tournament.id },
+        select: {
+          id: true,
+          code: true,
+          field: true,
+          startsAt: true,
+          status: true,
+        },
+      });
+      const byCode = new Map(matches.map((m) => [m.code, m]));
+      const changes: { id: string; field: string; startsAt: Date }[] = [];
+      for (const slot of input.slots) {
+        const match = byCode.get(slot.match);
+        if (!match) {
+          throw new NotFoundException(`Match ${slot.match} introuvable.`);
+        }
+        const startsAt = parisDateTime(
+          parisDate(match.startsAt),
+          clockTime(slot.minutes),
+        );
+        if (
+          startsAt.getTime() === match.startsAt.getTime() &&
+          slot.field === match.field
+        ) {
+          continue;
+        }
+        if (match.status !== 'SCHEDULED') {
+          throw new ConflictException(
+            `Le match ${slot.match} a commencé : il ne change plus de créneau.`,
+          );
+        }
+        changes.push({ id: match.id, field: slot.field, startsAt });
+      }
+      for (const { id, field, startsAt } of changes) {
+        // Coup d'envoi donné entre-temps (table de marque) : rien ne bouge.
+        const { count } = await tx.match.updateMany({
+          where: { id, status: 'SCHEDULED' },
+          data: { field, startsAt },
+        });
+        if (count !== 1) {
+          throw new ConflictException(SCHEDULE_PROBLEMS.LOCKED);
+        }
+      }
+      // Convocations déjà parties : renvoyées une fois le planning stabilisé.
+      await tx.tournament.update({
+        where: { id: tournament.id },
+        data: { scheduleChangedAt: this.clock.now() },
+      });
+      return { updated: changes.length };
+    });
+  }
+
+  /** Planning tel qu'en base, pour la grille de l'écran 07. */
+  async schedule(
+    organizationSlug: string,
+    slug: string,
+  ): Promise<ScheduleView> {
+    const tournament = await this.ownTournament(organizationSlug, slug);
+    return this.scheduleView(this.prisma, tournament.id);
+  }
+
+  /**
+   * Déplace un ou deux matchs par glisser-déposer. Chaque déplacement est
+   * conditionnel : le match doit encore être à la position `from` vue par
+   * l'écran, sinon 409 ; une relance déjà appliquée (match déjà à `to`) ne
+   * réécrit rien. Le planning d'après est validé contre l'état frais de la
+   * base (terrain, équipe, ordre, terrain inconnu : 422), sous le verrou du
+   * planning du tournoi, puis la vue fraîche est renvoyée.
+   */
+  async moveMatches(
+    organizationSlug: string,
+    slug: string,
+    input: ScheduleMoves,
+  ): Promise<ScheduleView> {
+    return this.prisma.$transaction(async (tx) => {
+      const { id } = await this.lockSchedule(tx, organizationSlug, slug);
+      const tournament = await tx.tournament.findUniqueOrThrow({
+        where: { id },
+        select: { status: true, matchMinutes: true, fieldCount: true },
+      });
+      if (CLOSED_STATUSES.has(tournament.status)) {
+        throw new ConflictException(SCHEDULE_PROBLEMS.CLOSED);
+      }
+      const matches = await tx.match.findMany({
+        where: { tournamentId: id },
+        select: SCHEDULE_MATCH,
+      });
+      const byCode = new Map(matches.map((m) => [m.code, m]));
+      const pending = new Map<
+        string,
+        { match: ScheduleMatch; field: string; startsAt: Date }
+      >();
+      for (const move of input.moves) {
+        const match = byCode.get(move.match);
+        if (!match) {
+          throw new NotFoundException('Match introuvable.');
+        }
+        const minutes = parisMinutes(match.startsAt);
+        const at = (p: { field: string; minutes: number }) =>
+          p.field === match.field && p.minutes === minutes;
+        if (at(move.to)) {
+          // Relance d'un déplacement déjà appliqué : rien à écrire.
+          continue;
+        }
+        if (!at(move.from)) {
+          throw new ConflictException(SCHEDULE_PROBLEMS.STALE);
+        }
+        if (match.status !== 'SCHEDULED') {
+          throw new ConflictException(SCHEDULE_PROBLEMS.LOCKED);
+        }
+        if (move.to.minutes + tournament.matchMinutes > 24 * 60) {
+          throw new UnprocessableEntityException(SCHEDULE_PROBLEMS.OUT_OF_DAY);
+        }
+        pending.set(match.code, {
+          match,
+          field: move.to.field,
+          // Le jour du match ne change pas, comme pour le planning complet.
+          startsAt: parisDateTime(
+            parisDate(match.startsAt),
+            clockTime(move.to.minutes),
+          ),
+        });
+      }
+
+      if (pending.size > 0) {
+        const dependencies = scheduleDependencies(matches);
+        const after: SlotState[] = matches.map((m) => {
+          const moved = pending.get(m.code);
+          return {
+            code: m.code,
+            start: (moved?.startsAt ?? m.startsAt).getTime(),
+            field: moved?.field ?? m.field,
+            teams: knownTeams(m),
+            dependsOn: dependencies.get(m.code) ?? [],
+          };
+        });
+        const [violation] = slotViolations(after, new Set(pending.keys()), {
+          matchMinutes: tournament.matchMinutes,
+          fields: scheduleFields(tournament.fieldCount, matches),
+        });
+        if (violation) {
+          throw new UnprocessableEntityException(
+            VIOLATION_PROBLEMS[violation.kind],
+          );
+        }
+        for (const { match, field, startsAt } of pending.values()) {
+          // Comparer puis écrire : la ligne doit être restée telle que lue
+          // (la table de marque verrouille le match pour un coup d'envoi).
+          const { count } = await tx.match.updateMany({
+            where: {
+              id: match.id,
+              status: 'SCHEDULED',
+              field: match.field,
+              startsAt: match.startsAt,
+            },
+            data: { field, startsAt },
+          });
+          if (count !== 1) {
+            throw new ConflictException(SCHEDULE_PROBLEMS.STALE);
+          }
+        }
+        // Convocations renvoyées après la période de calme ; le rappel des
+        // 15 minutes se recale seul (reminderSentFor).
+        await tx.tournament.update({
+          where: { id },
+          data: { scheduleChangedAt: this.clock.now() },
+        });
+      }
+      return this.scheduleView(tx, id);
+    });
+  }
+
+  /**
+   * Tournoi de l'organisation, puis verrou consultatif de son planning
+   * (celui des tirages et des rondes suisses) : les écritures du planning
+   * d'un tournoi passent l'une après l'autre, jusqu'à la fin de la
+   * transaction.
+   */
+  private async lockSchedule(
+    tx: Prisma.TransactionClient,
+    organizationSlug: string,
+    slug: string,
+  ): Promise<{ id: string }> {
+    const tournament = await tx.tournament.findFirst({
       where: { slug, organization: { slug: organizationSlug } },
-      include: { matches: true },
+      select: { id: true },
     });
     if (!tournament) {
       throw new NotFoundException('Tournoi introuvable.');
     }
-    const byCode = new Map(tournament.matches.map((m) => [m.code, m]));
-    const changes: { id: string; field: string; startsAt: Date }[] = [];
-    for (const slot of input.slots) {
-      const match = byCode.get(slot.match);
-      if (!match) {
-        throw new NotFoundException(`Match ${slot.match} introuvable.`);
-      }
-      const hh = String(Math.floor(slot.minutes / 60)).padStart(2, '0');
-      const mm = String(slot.minutes % 60).padStart(2, '0');
-      const startsAt = parisDateTime(parisDate(match.startsAt), `${hh}:${mm}`);
-      if (
-        startsAt.getTime() === match.startsAt.getTime() &&
-        slot.field === match.field
-      ) {
-        continue;
-      }
-      if (match.status !== 'SCHEDULED') {
-        throw new ConflictException(
-          `Le match ${slot.match} a commencé : il ne change plus de créneau.`,
-        );
-      }
-      changes.push({ id: match.id, field: slot.field, startsAt });
-    }
-    await this.prisma.$transaction([
-      ...changes.map(({ id, field, startsAt }) =>
-        this.prisma.match.update({ where: { id }, data: { field, startsAt } }),
-      ),
-      // Convocations déjà parties : renvoyées une fois le planning stabilisé.
-      this.prisma.tournament.update({
-        where: { id: tournament.id },
-        data: { scheduleChangedAt: this.clock.now() },
-      }),
-    ]);
-    return { updated: changes.length };
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${tournament.id}))`;
+    return tournament;
   }
+
+  private async scheduleView(
+    db: Prisma.TransactionClient,
+    tournamentId: string,
+  ): Promise<ScheduleView> {
+    const tournament = await db.tournament.findUniqueOrThrow({
+      where: { id: tournamentId },
+      select: {
+        status: true,
+        matchMinutes: true,
+        breakMinutes: true,
+        fieldCount: true,
+        scheduleChangedAt: true,
+        matches: { select: SCHEDULE_MATCH },
+      },
+    });
+    const open = !CLOSED_STATUSES.has(tournament.status);
+    const dependencies = scheduleDependencies(tournament.matches);
+    const matches = [...tournament.matches].sort(
+      (a, b) =>
+        a.startsAt.getTime() - b.startsAt.getTime() || byCode(a.code, b.code),
+    );
+    return {
+      matchMinutes: tournament.matchMinutes,
+      breakMinutes: tournament.breakMinutes,
+      fields: scheduleFields(tournament.fieldCount, matches),
+      changedAt: tournament.scheduleChangedAt?.toISOString() ?? null,
+      slots: matches.map((m) => ({
+        match: m.code,
+        field: m.field,
+        minutes: parisMinutes(m.startsAt),
+        day: parisDate(m.startsAt),
+        status: m.status,
+        movable: open && m.status === 'SCHEDULED',
+        teams: knownTeams(m),
+        dependsOn: dependencies.get(m.code) ?? [],
+      })),
+    };
+  }
+}
+
+/** Tournoi clos : son planning ne change plus. */
+const CLOSED_STATUSES: ReadonlySet<TournamentStatus> = new Set([
+  'CANCELLED',
+  'COMPLETED',
+  'ARCHIVED',
+]);
+
+const SCHEDULE_MATCH = {
+  id: true,
+  code: true,
+  group: true,
+  homeSource: true,
+  awaySource: true,
+  field: true,
+  startsAt: true,
+  status: true,
+  homeTeamCode: true,
+  awayTeamCode: true,
+} as const satisfies Prisma.MatchSelect;
+
+type ScheduleMatch = Prisma.MatchGetPayload<{ select: typeof SCHEDULE_MATCH }>;
+
+const VIOLATION_PROBLEMS: Record<SlotViolationKind, string> = {
+  unknownField: SCHEDULE_PROBLEMS.UNKNOWN_FIELD,
+  fieldBusy: SCHEDULE_PROBLEMS.FIELD_BUSY,
+  teamBusy: SCHEDULE_PROBLEMS.TEAM_BUSY,
+  order: SCHEDULE_PROBLEMS.ORDER,
+};
+
+const byCode = (a: string, b: string) =>
+  a.localeCompare(b, 'fr', { numeric: true });
+
+/** « 09:05 » pour 545 minutes depuis minuit. */
+function clockTime(minutes: number): string {
+  const hh = String(Math.floor(minutes / 60)).padStart(2, '0');
+  const mm = String(minutes % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+/** Minutes depuis minuit, heure de Paris. */
+function parisMinutes(instant: Date): number {
+  const [hh, mm] = parisTime(instant).split(':').map(Number);
+  return hh! * 60 + mm!;
+}
+
+/** Terrains des matchs et « Terrain 1 » à « Terrain N » du tournoi, triés. */
+function scheduleFields(
+  fieldCount: number,
+  matches: readonly { field: string }[],
+): string[] {
+  const fields = new Set(matches.map((m) => m.field));
+  for (let n = 1; n <= fieldCount; n += 1) {
+    fields.add(`Terrain ${n}`);
+  }
+  return [...fields].sort(byCode);
+}
+
+function knownTeams(match: {
+  homeTeamCode: string | null;
+  awayTeamCode: string | null;
+}): string[] {
+  return [match.homeTeamCode, match.awayTeamCode].filter(
+    (team): team is string => team !== null,
+  );
 }

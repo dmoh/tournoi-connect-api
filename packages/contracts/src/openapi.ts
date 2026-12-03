@@ -1121,14 +1121,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Écran 07 : planning tel qu’en base (terrains, créneaux, matchs déplaçables, dépendances) */
+        get: operations["OrganizerController_schedule_v1"];
         /** Écran 07 : publier le planning (terrain et heure des matchs à venir) */
         put: operations["OrganizerController_saveSchedule_v1"];
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Écran 07 : déplacer un ou deux matchs (glisser-déposer, annulation), validé contre le planning en base */
+        patch: operations["OrganizerController_moveMatches_v1"];
         trace?: never;
     };
     "/api/v1/organizer/tournaments/{slug}/sponsors": {
@@ -5915,6 +5917,61 @@ export interface operations {
             };
         };
     };
+    OrganizerController_schedule_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Club concerné (slug), si le compte en a plusieurs */
+                "X-Organization"?: string;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        matchMinutes: number;
+                        breakMinutes: number;
+                        fields: string[];
+                        /** Format: date-time */
+                        changedAt: string | null;
+                        slots: {
+                            match: string;
+                            field: string;
+                            minutes: number;
+                            day: string;
+                            /** @enum {string} */
+                            status: "SCHEDULED" | "LIVE" | "FINISHED";
+                            movable: boolean;
+                            teams: string[];
+                            dependsOn: string[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi hors de l’organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     OrganizerController_saveSchedule_v1: {
         parameters: {
             query?: never;
@@ -5965,6 +6022,99 @@ export interface operations {
             };
             /** @description Match déjà commencé */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrganizerController_moveMatches_v1: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Club concerné (slug), si le compte en a plusieurs */
+                "X-Organization"?: string;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    moves: {
+                        match: string;
+                        from: {
+                            field: string;
+                            minutes: number;
+                        };
+                        to: {
+                            field: string;
+                            minutes: number;
+                        };
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Planning à jour après les déplacements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        matchMinutes: number;
+                        breakMinutes: number;
+                        fields: string[];
+                        /** Format: date-time */
+                        changedAt: string | null;
+                        slots: {
+                            match: string;
+                            field: string;
+                            minutes: number;
+                            day: string;
+                            /** @enum {string} */
+                            status: "SCHEDULED" | "LIVE" | "FINISHED";
+                            movable: boolean;
+                            teams: string[];
+                            dependsOn: string[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Déplacements invalides (au plus 20, un par match) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Connexion requise */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tournoi ou match hors de l’organisation */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Planning changé entre-temps, match commencé ou terminé, tournoi clos */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Terrain occupé, équipe déjà en jeu, ordre poule → tableau, terrain inconnu ou fin après minuit */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

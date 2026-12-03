@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   Param,
   Patch,
@@ -24,6 +25,7 @@ import {
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import { Idempotent } from '../common/idempotency/idempotent.decorator.js';
 import { openApi } from '../common/openapi-schema.js';
@@ -47,8 +49,10 @@ import {
   organizerSponsorsSchema,
   organizerTournamentPageSchema,
   organizerTournamentSchema,
+  scheduleMovesSchema,
   scheduleResultSchema,
   scheduleSchema,
+  scheduleViewSchema,
   updateSponsorSchema,
   type CreatedPost,
   type CreatePost,
@@ -59,7 +63,9 @@ import {
   type OrganizerSponsors,
   type OrganizerTournament,
   type Schedule,
+  type ScheduleMoves,
   type ScheduleResult,
+  type ScheduleView,
   type UpdateSponsor,
 } from './organizer.schemas.js';
 import { OrganizerService } from './organizer.service.js';
@@ -149,6 +155,56 @@ export class OrganizerController {
     @Param('slug') slug: string,
   ): Promise<NextEdition> {
     return this.editions.nextEdition(req.organizationSlug!, slug);
+  }
+
+  @Get('tournaments/:slug/schedule')
+  // Grille rechargée après chaque refus : jamais servie d'un cache.
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary:
+      'Écran 07 : planning tel qu’en base (terrains, créneaux, matchs déplaçables, dépendances)',
+  })
+  @ApiOkResponse({ schema: openApi(scheduleViewSchema) })
+  @ApiNotFoundResponse({ description: 'Tournoi hors de l’organisation' })
+  schedule(
+    @Req() req: OrganizerRequest,
+    @Param('slug') slug: string,
+  ): Promise<ScheduleView> {
+    return this.service.schedule(req.organizationSlug!, slug);
+  }
+
+  @Patch('tournaments/:slug/schedule')
+  // Pas d'@Idempotent : chaque déplacement compare la position `from` avant
+  // d'écrire, et une relance déjà appliquée ne réécrit rien.
+  @ApiOperation({
+    summary:
+      'Écran 07 : déplacer un ou deux matchs (glisser-déposer, annulation), validé contre le planning en base',
+  })
+  @ApiBody({ schema: openApi(scheduleMovesSchema) })
+  @ApiOkResponse({
+    description: 'Planning à jour après les déplacements',
+    schema: openApi(scheduleViewSchema),
+  })
+  @ApiBadRequestResponse({
+    description: 'Déplacements invalides (au plus 20, un par match)',
+  })
+  @ApiNotFoundResponse({
+    description: 'Tournoi ou match hors de l’organisation',
+  })
+  @ApiConflictResponse({
+    description:
+      'Planning changé entre-temps, match commencé ou terminé, tournoi clos',
+  })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'Terrain occupé, équipe déjà en jeu, ordre poule → tableau, terrain inconnu ou fin après minuit',
+  })
+  moveMatches(
+    @Req() req: OrganizerRequest,
+    @Param('slug') slug: string,
+    @Body({ schema: scheduleMovesSchema }) body: ScheduleMoves,
+  ): Promise<ScheduleView> {
+    return this.service.moveMatches(req.organizationSlug!, slug, body);
   }
 
   @Put('tournaments/:slug/schedule')
