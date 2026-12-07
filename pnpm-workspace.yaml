@@ -6,9 +6,10 @@ overrides:
   # GHSA-7589-6fvf-x4pw (ReDoS, élevée) : effect <= 3.22.0, tiré par prisma > @prisma/config.
   # Version corrigée de la même majeure ; à retirer quand Prisma la tirera lui-même.
   effect: 3.22.4
-  # GHSA-ghv9-86vm-4v8m (injection de commande sous Windows, critique) : cross-spawn >=7.0.0 <7.1.0,
-  # tiré par prisma > @prisma/dev > foreground-child. Première version corrigée de la même majeure.
-  'cross-spawn@>=7.0.0 <7.1.0': 7.1.0
+  # GHSA-ghv9-86vm-4v8m (critique, corrigée en 7.1.0) et GHSA-w3gc-668g-rf8f (élevée, corrigée en 7.1.1) :
+  # injection de commande sous Windows dans cross-spawn, tiré par prisma > @prisma/dev > foreground-child.
+  # Dernière version corrigée de la même majeure.
+  'cross-spawn@>=7.0.0 <7.1.2': 7.1.2
   # GHSA-cf2h-pxjq-68xw (compilation quadratique, élevée) : minimatch >=11.0.0 <=11.0.6, tiré par
   # @fastify/static > glob. Seule la ligne 11 est visée : minimatch 5 (hors avis) reste intact.
   'minimatch@>=11.0.0 <11.0.8': 11.0.8
