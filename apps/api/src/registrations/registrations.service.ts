@@ -22,6 +22,8 @@ import { PrismaService } from '../database/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { Registration, Tournament } from '../generated/prisma/client.js';
 import { Mailer } from '../mail/mailer.js';
+import { refunded } from '../notifications/notification-texts.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import {
   SponsorInvites,
   type SponsorBilling,
@@ -137,6 +139,7 @@ export class RegistrationsService {
     @Inject(STRIPE) private readonly stripe: StripeClient,
     private readonly sponsorInvites: SponsorInvites,
     private readonly waitlist: WaitlistService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async invite(code: string): Promise<RegistrationInvite> {
@@ -243,6 +246,7 @@ export class RegistrationsService {
       if (created.status === 'CONFIRMED') {
         await createTeam(tx, fresh, created);
       }
+      await this.notifications.recordRegistration(tx, fresh, created);
       return created;
     });
 
@@ -639,6 +643,7 @@ export class RegistrationsService {
       },
     });
     await createTeam(tx, tournament, confirmed);
+    await this.notifications.recordRegistration(tx, tournament, confirmed);
     return () => this.mailConfirmation(confirmed.id);
   }
 
@@ -1049,14 +1054,26 @@ export class RegistrationsService {
     if (!registration.manager) {
       return;
     }
+    const amount = EURO_FORMAT.format(registration.totalCents / 100);
     await this.mailer.send(
       registrationRefundedMail(registration.manager.email, {
         team: registration.teamName,
         tournament: registration.tournament.name,
-        amount: EURO_FORMAT.format(registration.totalCents / 100),
+        amount,
         reason,
       }),
     );
+    await this.notifications.record({
+      ...refunded({
+        team: registration.teamName,
+        tournament: registration.tournament.name,
+        slug: registration.tournament.slug,
+        amount,
+        reason,
+      }),
+      userId: registration.manager.id,
+      eventKey: `${registration.id}-refund-${reason}`,
+    });
   }
 
   /** Le détail de Stripe reste dans le journal ; le client lit un message générique. */

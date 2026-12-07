@@ -114,6 +114,18 @@ describe('Convocations des équipes (e2e)', () => {
     // Le balayage suivant n'envoie rien de plus.
     expect(await convocations.sweep()).toBe(0);
     expect(convocationsTo('lea@example.com')).toHaveLength(1);
+    // Une seule notification in-app, avec le premier match.
+    const notices = await prisma.notification.findMany({
+      where: { kind: 'CONVOCATION', tournamentSlug: SLUG },
+    });
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toMatchObject({
+      title: 'Convocation de Les Aigles',
+      url: `/t/${SLUG}/matches`,
+    });
+    expect(notices[0]!.body).toMatch(
+      /Premier match : \d+ h \d{2} · Terrain 2\./,
+    );
   });
 
   it('renvoie seul les convocations quand le calendrier change, une fois les changements finis', async () => {
@@ -138,6 +150,20 @@ describe('Convocations des équipes (e2e)', () => {
       ),
     ).toHaveLength(1);
     expect(await convocations.sweep()).toBe(0);
+    expect(
+      await prisma.notification.findMany({
+        where: {
+          tournamentSlug: SLUG,
+          kind: { in: ['CONVOCATION', 'SCHEDULE_CHANGED'] },
+        },
+        select: { kind: true, title: true },
+      }),
+    ).toEqual([
+      {
+        kind: 'SCHEDULE_CHANGED',
+        title: `Planning modifié : ${tournament.name}`,
+      },
+    ]);
   });
 
   it('sans tirage, attend 24 h avant le début, puis convoque avec l’heure de début', async () => {

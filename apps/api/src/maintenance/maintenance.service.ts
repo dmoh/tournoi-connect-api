@@ -22,6 +22,8 @@ export const RETENTION_DAYS = {
   pushSubscriptions: 180,
   /** Signalements traités (ils peuvent contenir une adresse de contact). */
   closedReports: 365,
+  /** Notifications in-app, lues ou non. */
+  notifications: 90,
 } as const;
 
 export interface PurgeReport {
@@ -32,6 +34,7 @@ export interface PurgeReport {
   pushSubscriptions: number;
   idempotencyKeys: number;
   reports: number;
+  notifications: number;
 }
 
 /** Purge quotidienne des données arrivées au bout de leur conservation. */
@@ -106,6 +109,10 @@ export class MaintenanceService {
       },
     });
 
+    const notifications = await this.prisma.notification.deleteMany({
+      where: { createdAt: { lt: before(RETENTION_DAYS.notifications) } },
+    });
+
     const report: PurgeReport = {
       loginCodes: loginCodes.count,
       sessions: sessions.count,
@@ -114,6 +121,7 @@ export class MaintenanceService {
       pushSubscriptions: pushSubscriptions.count,
       idempotencyKeys: idempotencyKeys.count,
       reports: reports.count,
+      notifications: notifications.count,
     };
     this.logger.log(`Purge : ${JSON.stringify(report)}`);
     return report;

@@ -8,6 +8,8 @@ import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { Mailer } from '../mail/mailer.js';
 import { teamRecapMail, type RecapMatch } from '../mail/templates.js';
+import { teamRecap } from '../notifications/notification-texts.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { podiumOf } from '../palmares/palmares.service.js';
 import {
   DATE_FORMAT,
@@ -57,6 +59,7 @@ export class TeamRecapsService {
     private readonly clock: Clock,
     private readonly mailer: Mailer,
     private readonly config: ConfigService<Env, true>,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /**
@@ -169,9 +172,10 @@ export class TeamRecapsService {
     podium: Podium | null,
     photos: number,
   ): Promise<boolean> {
-    const email = r.manager?.email.toLowerCase();
+    const manager = r.manager;
+    const email = manager?.email.toLowerCase();
     const team = r.team;
-    if (!email || !team) {
+    if (!manager || !email || !team) {
       return false;
     }
     // Désinscrit des sollicitations du club, ou équipe qui n'a joué aucun
@@ -202,20 +206,21 @@ export class TeamRecapsService {
     const matches = recapMatches(t, team.code);
     const name = (code: string | null | undefined) =>
       t.teams.find((x) => x.code === code)?.name ?? null;
+    const place =
+      podium?.first === team.code
+        ? 1
+        : podium?.second === team.code
+          ? 2
+          : podium?.third.includes(team.code)
+            ? 3
+            : null;
     const message = teamRecapMail(email, {
       club: t.organization.name,
       tournament: t.name,
       date: DATE_FORMAT.format(t.startsAt),
       sport: t.sport,
       team: team.name,
-      place:
-        podium?.first === team.code
-          ? 1
-          : podium?.second === team.code
-            ? 2
-            : podium?.third.includes(team.code)
-              ? 3
-              : null,
+      place,
       podium: podium
         ? {
             first: name(podium.first) ?? podium.first,
@@ -249,6 +254,19 @@ export class TeamRecapsService {
       });
       throw error;
     }
+    // L'email est parti : une notification manquée ne le renvoie pas.
+    await this.notifications
+      .record({
+        ...teamRecap({
+          team: team.name,
+          tournament: t.name,
+          slug: t.slug,
+          place,
+        }),
+        userId: manager.id,
+        eventKey: `recap-${r.id}`,
+      })
+      .catch((error: unknown) => this.logger.error(error));
     return true;
   }
 

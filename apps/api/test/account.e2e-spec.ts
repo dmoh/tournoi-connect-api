@@ -319,6 +319,7 @@ describe('Mes données : export, suppression, purge (e2e)', () => {
       pushSubscriptions: 1,
       idempotencyKeys: expect.any(Number),
       reports: expect.any(Number),
+      notifications: expect.any(Number),
     });
     expect(
       await prisma.report.findMany({

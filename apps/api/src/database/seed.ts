@@ -4,6 +4,7 @@ import {
   DEMO_ACCOUNTS,
   DEMO_MATCH_EVENTS,
   DEMO_MATCHES,
+  DEMO_NOTIFICATIONS,
   DEMO_ORGANIZATIONS,
   DEMO_PACKAGES,
   DEMO_PLAYERS,
@@ -32,6 +33,8 @@ export async function seedDemo(prisma: PrismaClient): Promise<void> {
   // Tous les codes : ceux des adresses de test d'une exécution précédente
   // compteraient dans la limite de 5 codes par heure.
   await prisma.loginCode.deleteMany();
+  // Toutes les notifications, y compris celles des comptes créés par les tests.
+  await prisma.notification.deleteMany();
 
   const organizations = new Map<string, string>();
   for (const org of DEMO_ORGANIZATIONS) {
@@ -216,6 +219,26 @@ export async function seedDemo(prisma: PrismaClient): Promise<void> {
       },
     });
   }
+
+  const accounts = new Map(
+    (
+      await prisma.user.findMany({
+        where: { email: { endsWith: '@example.org' } },
+        select: { id: true, email: true },
+      })
+    ).map((u) => [u.email, u.id]),
+  );
+  await prisma.notification.createMany({
+    data: DEMO_NOTIFICATIONS.flatMap(({ emails, key, at, read, content }) =>
+      emails.map((email) => ({
+        ...content,
+        userId: accounts.get(email)!,
+        eventKey: key,
+        createdAt: new Date(at),
+        readAt: read ? new Date(at) : null,
+      })),
+    ),
+  });
 }
 
 // Lancé directement : pnpm db:seed (après pnpm build).

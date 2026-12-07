@@ -12,6 +12,8 @@ import { PrismaService } from '../database/prisma.service.js';
 import { contentHiddenMail, reportReceivedMail } from '../mail/templates.js';
 import { Mailer } from '../mail/mailer.js';
 import { MediaService, VISIBLE_PHOTO } from '../media/media.service.js';
+import { reportReceived } from '../notifications/notification-texts.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PUBLIC_STATUSES } from '../public/public-mapping.js';
 import type {
   CreateReport,
@@ -35,12 +37,13 @@ export class ModerationService {
     private readonly mailer: Mailer,
     private readonly config: ConfigService<Env, true>,
     private readonly media: MediaService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async report(slug: string, input: CreateReport): Promise<{ id: string }> {
     const tournament = await this.prisma.tournament.findFirst({
       where: { slug, status: { in: [...PUBLIC_STATUSES] }, hiddenAt: null },
-      select: { id: true, name: true },
+      select: { id: true, name: true, slug: true, organizationId: true },
     });
     if (!tournament) {
       throw new NotFoundException('Tournoi introuvable.');
@@ -84,15 +87,29 @@ export class ModerationService {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
-    const report = await this.prisma.report.create({
-      data: {
-        tournamentId: tournament.id,
-        postId: input.postId ?? null,
-        photoId: input.photoId ?? null,
-        reason: input.reason,
-        details: input.details,
-        contactEmail: input.contactEmail ?? null,
-      },
+    // Le club du tournoi est prévenu (sans le détail ni l'adresse du signalant).
+    const report = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.report.create({
+        data: {
+          tournamentId: tournament.id,
+          postId: input.postId ?? null,
+          photoId: input.photoId ?? null,
+          reason: input.reason,
+          details: input.details,
+          contactEmail: input.contactEmail ?? null,
+        },
+      });
+      await this.notifications.recordForClub(
+        tournament.organizationId,
+        reportReceived({
+          tournament: tournament.name,
+          slug: tournament.slug,
+          reason: input.reason,
+        }),
+        `report-${created.id}`,
+        tx,
+      );
+      return created;
     });
     const admins = await this.prisma.user.findMany({
       where: { platformAdmin: true },
