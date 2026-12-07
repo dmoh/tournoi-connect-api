@@ -1063,17 +1063,21 @@ export class RegistrationsService {
         reason,
       }),
     );
-    await this.notifications.record({
-      ...refunded({
-        team: registration.teamName,
-        tournament: registration.tournament.name,
-        slug: registration.tournament.slug,
-        amount,
-        reason,
-      }),
-      userId: registration.manager.id,
-      eventKey: `${registration.id}-refund-${reason}`,
-    });
+    // Suite du webhook : une erreur ici le ferait rejouer par Stripe, et
+    // l'email partirait deux fois. Une notification manquée est seulement journalisée.
+    await this.notifications
+      .record({
+        ...refunded({
+          team: registration.teamName,
+          tournament: registration.tournament.name,
+          slug: registration.tournament.slug,
+          amount,
+          reason,
+        }),
+        userId: registration.manager.id,
+        eventKey: `${registration.id}-refund-${reason}`,
+      })
+      .catch((error: unknown) => this.logger.error(error));
   }
 
   /** Le détail de Stripe reste dans le journal ; le client lit un message générique. */

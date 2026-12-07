@@ -2,6 +2,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { randomBytes } from 'node:crypto';
 import { ConvocationsService } from '../src/convocations/convocations.service.js';
 import type { PrismaService } from '../src/database/prisma.service.js';
+import { NotificationsService } from '../src/notifications/notifications.service.js';
 import { DEMO_NOW, createTestApp, login, mailbox } from './setup-app.js';
 
 /** Tournoi de la démo rendu gratuit : une inscription y est confirmée tout de suite. */
@@ -28,7 +29,11 @@ describe('Convocations des équipes (e2e)', () => {
   afterAll(() => app.close());
 
   /** Léa inscrit « Les Aigles » ; le tournoi commence dans `hours` heures. */
-  async function registeredTeam(hours: number) {
+  async function registeredTeam(
+    hours: number,
+    email = 'lea@example.com',
+    teamName = 'Les Aigles',
+  ) {
     const tournament = await prisma.tournament.update({
       where: { slug: SLUG },
       data: {
@@ -39,7 +44,7 @@ describe('Convocations des équipes (e2e)', () => {
         feeCents: 0,
       },
     });
-    const token = await login(app, 'lea@example.com');
+    const token = await login(app, email);
     const response = await app.inject({
       method: 'POST',
       url: `/api/v1/tournaments/${SLUG}/registrations`,
@@ -48,7 +53,7 @@ describe('Convocations des équipes (e2e)', () => {
         'idempotency-key': randomBytes(8).toString('hex'),
       },
       payload: {
-        teamName: 'Les Aigles',
+        teamName,
         club: '',
         managerName: 'Léa',
         phone: '06 12 34 56 78',
@@ -164,6 +169,25 @@ describe('Convocations des équipes (e2e)', () => {
         title: `Planning modifié : ${tournament.name}`,
       },
     ]);
+  });
+
+  it('une notification in-app en échec n’interrompt pas les convocations des équipes suivantes', async () => {
+    await registeredTeam(20);
+    await registeredTeam(20, 'marc@example.com', 'Les Faucons');
+    const notifications = app.get(NotificationsService);
+    const record = vi
+      .spyOn(notifications, 'record')
+      .mockRejectedValue(new Error('base saturée'));
+    try {
+      expect(await convocations.sweep()).toBe(2);
+      // Une seule insertion pour toutes les équipes, après les emails.
+      expect(record).toHaveBeenCalledOnce();
+      expect(record.mock.calls[0]![0]).toHaveLength(2);
+    } finally {
+      record.mockRestore();
+    }
+    expect(convocationsTo('lea@example.com')).toHaveLength(1);
+    expect(convocationsTo('marc@example.com')).toHaveLength(1);
   });
 
   it('sans tirage, attend 24 h avant le début, puis convoque avec l’heure de début', async () => {

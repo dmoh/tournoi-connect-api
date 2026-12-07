@@ -12,7 +12,10 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { Mailer } from '../mail/mailer.js';
 import { convocationMail } from '../mail/templates.js';
 import { convocation } from '../notifications/notification-texts.js';
-import { NotificationsService } from '../notifications/notifications.service.js';
+import {
+  NotificationsService,
+  type NotificationInput,
+} from '../notifications/notifications.service.js';
 import { PUBLIC_STATUSES } from '../public/public-mapping.js';
 import { DAY_FORMAT } from '../registrations/registration-state.js';
 import type { ConvocationStatus } from './convocations.schemas.js';
@@ -243,6 +246,7 @@ export class ConvocationsService {
       include: { manager: true, team: true },
     });
     let sent = 0;
+    const notices: NotificationInput[] = [];
     for (const r of registrations) {
       const team = r.team;
       if (!r.manager || !team) {
@@ -272,7 +276,7 @@ export class ConvocationsService {
         }),
       );
       const first = own[0];
-      await this.notifications.record({
+      notices.push({
         ...convocation({
           team: team.name,
           tournament: t.name,
@@ -286,6 +290,11 @@ export class ConvocationsService {
       });
       sent += 1;
     }
+    // Les emails sont partis (marque posée) : une notification manquée ne
+    // doit ni interrompre l'envoi ni le faire relancer. Une seule insertion.
+    await this.notifications
+      .record(notices)
+      .catch((error: unknown) => this.logger.error(error));
     this.logger.log(
       `Convocations (${kind}) du tournoi ${t.slug} : ${sent} email(s).`,
     );

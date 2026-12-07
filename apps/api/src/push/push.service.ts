@@ -297,6 +297,11 @@ function payloadFor(info: {
   body: string;
   tag: string;
   url: string;
+  /**
+   * Notification aussi rangée dans l'historique du compte : l'app ouverte
+   * relit alors son compteur et l'annonce. Absent des pushes de match.
+   */
+  inbox?: true;
 }) {
   return {
     notification: {
@@ -314,6 +319,7 @@ function payloadFor(info: {
             url: info.url,
           },
         },
+        ...(info.inbox ? { inbox: true } : {}),
       },
     },
   };
@@ -330,8 +336,9 @@ function matchPayload(notification: MatchNotification): PushPayload {
   });
 }
 
+/** Notification d'un compte (place libérée, inscription) : marquée `inbox`. */
 function userPayload(notification: UserNotification): PushPayload {
-  return payloadFor(notification);
+  return payloadFor({ ...notification, inbox: true });
 }
 
 /** Identifiant BullMQ d'une notification de compte : son événement source. */

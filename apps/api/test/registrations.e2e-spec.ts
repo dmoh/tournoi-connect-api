@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { randomBytes } from 'node:crypto';
 import type { PrismaService } from '../src/database/prisma.service.js';
+import { NotificationsService } from '../src/notifications/notifications.service.js';
 import { StripeError } from '../src/payments/stripe-client.js';
 import { signStripePayload } from '../src/payments/stripe-signature.js';
 import { STRIPE } from '../src/registrations/registrations.tokens.js';
@@ -484,6 +485,47 @@ describe('Inscriptions et paiements (e2e)', () => {
     expect(stripe.createRefund).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ paymentIntent: 'pi_9' }),
     );
+  });
+
+  it('une notification in-app en échec ne fait pas rejouer le webhook : un seul email de remboursement', async () => {
+    mailbox.length = 0;
+    const lea = await login(app, 'lea@example.com');
+    const created = (await register('tournoi-11-novembre-u15', lea)).json();
+    await webhook(
+      stripeEvent(
+        'checkout.session.completed',
+        paidSession('cs_test_1', 'pi_1'),
+      ),
+    );
+    expect(await statusOf(created.orderId)).toBe('CONFIRMED');
+
+    const record = vi
+      .spyOn(app.get(NotificationsService), 'record')
+      .mockRejectedValue(new Error('base saturée'));
+    const duplicate = stripeEvent(
+      'checkout.session.completed',
+      paidSession('cs_test_9', 'pi_9', {
+        metadata: { registration: created.orderId },
+      }),
+    );
+    try {
+      expect((await webhook(duplicate)).statusCode).toBe(200);
+      // Stripe relance tant qu'il n'a pas eu 200 : rejoué, rien de plus.
+      expect((await webhook(duplicate)).statusCode).toBe(200);
+      expect(record).toHaveBeenCalledOnce();
+    } finally {
+      record.mockRestore();
+    }
+    expect(
+      await prisma.stripeEvent.count({ where: { id: duplicate.id } }),
+    ).toBe(1);
+    expect(
+      mailbox.filter(
+        (m) =>
+          m.to === 'lea@example.com' &&
+          m.subject.startsWith('Paiement en double pour'),
+      ),
+    ).toHaveLength(1);
   });
 
   it('paiement différé : rien tant qu’il est « unpaid », confirmé à async_payment_succeeded', async () => {
