@@ -110,6 +110,46 @@ describe('Édition suivante (e2e)', () => {
     expect(body.existing).toBeNull();
   });
 
+  it('édition suivante d’un tournoi à plusieurs catégories : l’organisateur en choisit une', async () => {
+    await prisma.tournament.update({
+      where: { slug: SLUG },
+      data: { categories: ['U13', 'U13 F'] },
+    });
+    const { draft } = (
+      await organizer('GET', `/tournaments/${SLUG}/next-edition`)
+    ).json();
+    // Le brouillon reprend la source telle quelle : aucun choix fait à sa place.
+    expect(draft.categories).toEqual(['U13', 'U13 F']);
+
+    // Republié sans choisir : refusé, rien n'est créé ni envoyé.
+    const refused = await organizer('POST', '/tournaments', {
+      ...draft,
+      previousEdition: { slug: SLUG, inviteTeams: true },
+    });
+    expect(refused.statusCode).toBe(400);
+    expect(JSON.stringify(refused.json())).toContain(
+      'Une catégorie par tournoi : créez un tournoi par catégorie.',
+    );
+    expect(
+      await prisma.tournament.count({
+        where: { previousEdition: { slug: SLUG } },
+      }),
+    ).toBe(0);
+
+    const created = await organizer('POST', '/tournaments', {
+      ...draft,
+      categories: ['U13 F'],
+      previousEdition: { slug: SLUG, inviteTeams: false },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().categories).toEqual(['U13 F']);
+    // La source n'est pas touchée.
+    expect(
+      (await prisma.tournament.findUniqueOrThrow({ where: { slug: SLUG } }))
+        .categories,
+    ).toEqual(['U13', 'U13 F']);
+  });
+
   it('publie l’édition suivante et invite une seule fois les équipes de la précédente', async () => {
     await confirmed('aigles@example.org', 'Les Aigles');
     const { draft } = (
