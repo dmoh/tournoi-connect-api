@@ -272,6 +272,9 @@ export class ConvocationsService {
           agendaUrl: this.agendaUrl(t.slug, team.code),
           arrivalUrl: this.appUrl(`/arrivee/${r.arrivalToken}`),
           pageUrl: this.appUrl(`/t/${encodeURIComponent(t.slug)}/matches`),
+          regulationsUrl: this.appUrl(
+            `/t/${encodeURIComponent(t.slug)}/reglement`,
+          ),
           update: kind === 'update',
         }),
       );

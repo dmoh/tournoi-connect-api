@@ -38,6 +38,7 @@ import {
   StripeClient,
   StripeError,
 } from '../payments/stripe-client.js';
+import { RegulationsService } from '../regulations/regulations.service.js';
 import { HOLD_MINUTES, registrationQuote } from './pricing.js';
 import {
   cancellationView,
@@ -140,6 +141,7 @@ export class RegistrationsService {
     private readonly sponsorInvites: SponsorInvites,
     private readonly waitlist: WaitlistService,
     private readonly notifications: NotificationsService,
+    private readonly regulations: RegulationsService,
   ) {}
 
   async invite(code: string): Promise<RegistrationInvite> {
@@ -167,6 +169,7 @@ export class RegistrationsService {
       paymentsReady:
         tournament.feeCents === 0 ||
         (this.stripe.enabled && tournament.organization.stripeChargesEnabled),
+      regulationsVersion: await this.regulations.currentVersion(tournament.id),
     };
   }
 
@@ -221,9 +224,23 @@ export class RegistrationsService {
     // Verrou du tournoi : deux inscriptions simultanées ne prennent pas la même dernière place.
     const registration = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM tournament WHERE id = ${tournament.id} FOR UPDATE`;
+      // Texte du règlement en vigueur figé sous sa version : la preuve
+      // d'acceptation retrouve toujours le texte accepté.
+      const regulationsVersion = await this.regulations.freeze(
+        tx,
+        tournament.id,
+      );
       const fresh = await tx.tournament.findUniqueOrThrow({
         where: { id: tournament.id },
       });
+      if (
+        input.regulationsVersion !== undefined &&
+        input.regulationsVersion !== regulationsVersion
+      ) {
+        throw new ConflictException(
+          'Le règlement du tournoi vient d’être modifié : relisez-le avant de vous inscrire.',
+        );
+      }
       const full = (await occupiedPlaces(tx, fresh, now)) >= fresh.maxTeams;
       const created = await tx.registration.create({
         data: {
@@ -237,6 +254,9 @@ export class RegistrationsService {
           status: full ? 'WAITLISTED' : paid ? 'PENDING_PAYMENT' : 'CONFIRMED',
           ...quote,
           idempotencyKey,
+          // Preuve d'acceptation : la version figée sous le verrou du tournoi.
+          regulationsAcceptedAt: now,
+          regulationsVersion,
           ...(paid && !full
             ? { expiresAt: new Date(now.getTime() + HOLD_MINUTES * 60_000) }
             : {}),
@@ -847,6 +867,13 @@ export class RegistrationsService {
         ? { paymentDueAt: r.paymentDueAt.toISOString() }
         : {}),
       ...cancellationView(r),
+      regulations:
+        r.regulationsAcceptedAt && r.regulationsVersion !== null
+          ? {
+              acceptedAt: r.regulationsAcceptedAt.toISOString(),
+              version: r.regulationsVersion,
+            }
+          : null,
       createdAt: r.createdAt.toISOString(),
     };
   }

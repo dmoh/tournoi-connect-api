@@ -209,6 +209,15 @@ model Tournament {
   sponsorRenewalsSentAt DateTime?           @map("sponsor_renewals_sent_at") @db.Timestamptz
   /// Récapitulatifs du lendemain envoyés à toutes les équipes (lot 26).
   teamRecapsSentAt      DateTime?           @map("team_recaps_sent_at") @db.Timestamptz
+  /// Règlement du tournoi rédigé par le club (markdown limité, 20 000
+  /// caractères au plus) ; vide : le modèle généré depuis les réglages.
+  regulationsText       String?             @map("regulations_text")
+  /// Version du règlement, augmentée à chaque enregistrement ; 0 : le modèle
+  /// généré, jamais enregistré. Son texte est figé dans RegulationsVersion.
+  regulationsVersion    Int                 @default(0) @map("regulations_version")
+  /// Dernier enregistrement du règlement par le club.
+  regulationsUpdatedAt  DateTime?           @map("regulations_updated_at") @db.Timestamptz
+  regulationsVersions   RegulationsVersion[]
   reports               Report[]
   photos                Photo[]
   teams                 Team[]
@@ -224,6 +233,23 @@ model Tournament {
   /// Écran 01 paginé : (startsAt, id) dans le club.
   @@index([organizationId, startsAt, id])
   @@map("tournament")
+}
+
+/// Texte de chaque version du règlement, figé et jamais modifié : la version
+/// acceptée à l'inscription (Registration.regulationsVersion) désigne toujours
+/// ce texte, même après un nouvel enregistrement du club ou un changement du
+/// modèle généré. Écrit à l'enregistrement par le club (le modèle du moment
+/// pour « Revenir au modèle ») et, pour le modèle, à la première inscription.
+model RegulationsVersion {
+  id           String     @id @default(cuid(2))
+  tournamentId String     @map("tournament_id")
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  version      Int
+  text         String
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([tournamentId, version])
+  @@map("regulations_version")
 }
 
 model Team {
@@ -693,6 +719,10 @@ model Registration {
   paidAt            DateTime?          @map("paid_at") @db.Timestamptz
   /// Récapitulatif du lendemain envoyé au responsable (lot 26), une seule fois.
   recapSentAt       DateTime?          @map("recap_sent_at") @db.Timestamptz
+  /// Preuve d'acceptation du règlement : date et version acceptées à
+  /// l'inscription (vide pour les inscriptions antérieures au règlement).
+  regulationsAcceptedAt DateTime?      @map("regulations_accepted_at") @db.Timestamptz
+  regulationsVersion    Int?           @map("regulations_version")
   teamId            String?            @unique @map("team_id")
   team              Team?              @relation(fields: [teamId], references: [id], onDelete: SetNull)
   cancellation      Cancellation?

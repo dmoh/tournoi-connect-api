@@ -29,6 +29,13 @@ export {
   type ScheduleInput,
 } from './schedule.js';
 export {
+  scheduleDependencies,
+  slotViolations,
+  type SlotState,
+  type SlotViolation,
+  type SlotViolationKind,
+} from './slots.js';
+export {
   computeStandings,
   computeSwissStandings,
   FOOTBALL_POINTS,
