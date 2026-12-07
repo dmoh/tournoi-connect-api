@@ -26,6 +26,7 @@ import { ReferralsModule } from './referrals/referrals.module.js';
 import { OrganizerModule } from './organizer/organizer.module.js';
 import { ClubsModule } from './clubs/clubs.module.js';
 import { RegistrationsModule } from './registrations/registrations.module.js';
+import { RegulationsModule } from './regulations/regulations.module.js';
 import { PushModule } from './push/push.module.js';
 import { PublicModule } from './public/public.module.js';
 import { ReporterModule } from './reporter/reporter.module.js';
@@ -55,6 +56,7 @@ import { QueueModule } from './queue/queue.module.js';
     OrganizerModule,
     ClubsModule,
     RegistrationsModule,
+    RegulationsModule,
     PushModule,
     ReporterModule,
     MaintenanceModule,

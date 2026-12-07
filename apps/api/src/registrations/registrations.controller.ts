@@ -118,7 +118,9 @@ export class RegistrationsController {
   @ApiHeader({ name: 'Idempotency-Key', required: true })
   @ApiBody({ schema: openApi(registerSchema) })
   @ApiCreatedResponse({ schema: openApi(registrationSchema) })
-  @ApiConflictResponse({ description: 'Inscriptions fermées' })
+  @ApiConflictResponse({
+    description: 'Inscriptions fermées, ou règlement modifié depuis sa lecture',
+  })
   @ApiServiceUnavailableResponse({
     description: 'Paiements du club non activés',
   })

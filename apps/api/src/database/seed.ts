@@ -8,6 +8,7 @@ import {
   DEMO_PACKAGES,
   DEMO_PLAYERS,
   DEMO_POSTS,
+  DEMO_REGULATIONS,
   DEMO_REACTIONS,
   DEMO_SPONSORS,
   DEMO_TEAMS,
@@ -62,6 +63,22 @@ export async function seedDemo(prisma: PrismaClient): Promise<void> {
     });
     tournaments.set(t.slug, { id: created.id, organizationId });
   }
+  await prisma.tournament.update({
+    where: { slug: DEMO_REGULATIONS.slug },
+    data: {
+      regulationsText: DEMO_REGULATIONS.text,
+      regulationsVersion: 1,
+      regulationsUpdatedAt: new Date(DEMO_REGULATIONS.updatedAt),
+      // Texte figé de la version 1, comme à l'enregistrement par le club.
+      regulationsVersions: {
+        create: {
+          version: 1,
+          text: DEMO_REGULATIONS.text,
+          createdAt: new Date(DEMO_REGULATIONS.updatedAt),
+        },
+      },
+    },
+  });
 
   const live = tournaments.get(LIVE_SLUG)!;
   await prisma.team.createMany({

@@ -548,6 +548,8 @@ export function convocationMail(
     /** Jour J : page « Nous sommes arrivés », sans connexion. */
     arrivalUrl: string;
     pageUrl: string;
+    /** Page publique du règlement du tournoi. */
+    regulationsUrl: string;
     /** Renvoi après un changement d'horaires. */
     update: boolean;
   },
@@ -576,6 +578,7 @@ export function convocationMail(
     `Ajouter à mon agenda : ${info.agendaUrl}`,
     `Le jour J, signalez votre arrivée ici : ${info.arrivalUrl}`,
     `Le tournoi en direct : ${info.pageUrl}`,
+    `Le règlement du tournoi : ${info.regulationsUrl}`,
     '',
     'Tournoi Connect',
   ].join('\n');
@@ -596,7 +599,7 @@ export function convocationMail(
 <p style="margin:0 0 20px;font-size:14px">${escape(info.venue)} · <a href="${escape(info.directionsUrl)}" style="color:#062541">Itinéraire</a></p>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#062541" style="border-radius:12px;padding:14px 20px"><a href="${escape(info.agendaUrl)}" style="color:#ffffff;text-decoration:none;font-weight:600;font-size:15px">Ajouter à mon agenda</a></td></tr></table>
 <p style="margin:16px 0 0;font-size:14px">Le jour J, <a href="${escape(info.arrivalUrl)}" style="color:#062541;font-weight:600">signalez votre arrivée ici</a> : l’organisateur saura que vous êtes là.</p>
-<p style="margin:12px 0 0;font-size:13px;color:#4a5a6c"><a href="${escape(info.pageUrl)}" style="color:#062541">Suivre le tournoi en direct</a></p>
+<p style="margin:12px 0 0;font-size:13px;color:#4a5a6c"><a href="${escape(info.pageUrl)}" style="color:#062541">Suivre le tournoi en direct</a> · <a href="${escape(info.regulationsUrl)}" style="color:#062541">Règlement du tournoi</a></p>
 </td></tr></table>
 </td></tr></table>
 </body></html>`;
