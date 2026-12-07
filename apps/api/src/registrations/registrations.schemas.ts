@@ -20,7 +20,14 @@ export const registerSchema = z.object({
   managerName: z.string().trim().min(2).max(80),
   phone: z.string().trim().min(6).max(30),
   players: z.array(playerSchema).min(1).max(30),
+  /** Règlement du tournoi accepté (enregistré avec sa version, preuve). */
   acceptRules: z.literal(true),
+  /**
+   * Version du règlement lue avant d'accepter (lien d'inscription) : si le
+   * club l'a changé entre-temps, l'inscription est refusée (409) pour
+   * relecture. Facultatif : sans elle, la version en vigueur est retenue.
+   */
+  regulationsVersion: z.number().int().min(0).optional(),
 });
 
 export const quoteSchema = z.object({
@@ -40,6 +47,11 @@ export const registrationInviteSchema = z.object({
   full: z.boolean(),
   /** Gratuit, ou paiements activés par le club. */
   paymentsReady: z.boolean(),
+  /**
+   * Version du règlement en vigueur (0 : le modèle généré), à renvoyer avec
+   * l'inscription ; le texte est sur /public/tournaments/:slug/regulations.
+   */
+  regulationsVersion: z.number().int(),
 });
 
 export const registrationStatusSchema = z.enum([
@@ -116,6 +128,16 @@ export const organizerRegistrationSchema = z.object({
   /** Place proposée depuis la liste d'attente : date limite du paiement. */
   paymentDueAt: z.iso.datetime({ offset: true }).optional(),
   cancellation: cancellationSchema.optional(),
+  /**
+   * Acceptation du règlement à l'inscription : date et version (0 : le
+   * modèle généré) ; null pour une inscription antérieure au règlement.
+   */
+  regulations: z
+    .object({
+      acceptedAt: z.iso.datetime({ offset: true }),
+      version: z.number().int(),
+    })
+    .nullable(),
   createdAt: z.iso.datetime({ offset: true }),
 });
 

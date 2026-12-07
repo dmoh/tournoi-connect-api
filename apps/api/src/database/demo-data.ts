@@ -188,6 +188,45 @@ export const DEMO_TOURNAMENTS: DemoTournament[] = [
 /** Tournoi en cours, avec équipes, matchs, News et sponsors. */
 export const LIVE_SLUG = 'challenge-u13-arve';
 
+/**
+ * Règlement enregistré par le club (version 1) ; les autres tournois de la
+ * démonstration affichent le modèle généré depuis leurs réglages.
+ */
+export const DEMO_REGULATIONS = {
+  slug: 'tournoi-11-novembre-u15',
+  updatedAt: '2026-10-20T18:00:00+02:00',
+  text: [
+    '# Règlement du Tournoi du 11-Novembre U15',
+    '',
+    '## 1. Organisation',
+    '',
+    'Le tournoi est organisé par le **Stade du Mont-Blanc**, au stade municipal de Sallanches. Il est ouvert aux équipes U15 licenciées FFF.',
+    '',
+    '## 2. Format',
+    '',
+    '- phase de poules de 4 ou 5 équipes ;',
+    '- phase finale à élimination directe pour les deux premiers de chaque poule ;',
+    '- en phase finale, un match nul est suivi d’une séance de 3 tirs au but.',
+    '',
+    '## 3. Matchs et classement',
+    '',
+    'Matchs de 15 minutes, battement de 5 minutes. Victoire 3 points, nul 1 point, défaite 0 point. À égalité : confrontation directe, puis différence de buts, puis buts marqués.',
+    '',
+    '## 4. Forfait et retard',
+    '',
+    'Une équipe absente 5 minutes après l’heure prévue perd le match 3-0.',
+    '',
+    '## 5. Désistement et remboursement',
+    '',
+    'Désistement jusqu’au 1er novembre : remboursement intégral, sur demande au club. Après cette date, aucun remboursement sauf cas de force majeure. Si le club annule le tournoi, tout est remboursé.',
+    '',
+    '## 6. Droit à l’image',
+    '',
+    'Des photos sont publiées sur la page du tournoi. Pour en retirer une : [contact@stade-du-mont-blanc.example](mailto:contact@stade-du-mont-blanc.example).',
+    '',
+  ].join('\n'),
+};
+
 export const DEMO_TEAMS = [
   { code: 'eda', name: "Étoile de l'Arve", shortName: 'EDA', group: 'A' },
   { code: 'rdg', name: 'Racing du Giffre', shortName: 'RDG', group: 'A' },
