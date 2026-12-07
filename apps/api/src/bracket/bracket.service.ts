@@ -119,6 +119,9 @@ export class BracketService {
     const tournament = await this.own(organizationSlug, slug);
     const used = seed ?? randomBytes(4).toString('hex');
     await this.prisma.$transaction(async (tx) => {
+      // Verrou du planning du tournoi (ADR-018) : un déplacement de match ne
+      // s'entrelace pas avec le tirage.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${tournament.id}))`;
       const started = await tx.match.count({
         where: { tournamentId: tournament.id, status: { not: 'SCHEDULED' } },
       });
