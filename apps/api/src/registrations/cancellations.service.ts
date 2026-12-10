@@ -17,6 +17,15 @@ import {
   registrationWithdrawnMail,
   tournamentCancelledMail,
 } from '../mail/templates.js';
+import {
+  refunded,
+  tournamentCancelled,
+  withdrawn,
+} from '../notifications/notification-texts.js';
+import {
+  NotificationsService,
+  type NotificationInput,
+} from '../notifications/notifications.service.js';
 import { StripeClient, StripeError } from '../payments/stripe-client.js';
 import { PushService } from '../push/push.service.js';
 import { REFUND_QUEUE } from '../queue/queue.module.js';
@@ -77,6 +86,7 @@ export class CancellationsService {
     private readonly push: PushService,
     private readonly waitlist: WaitlistService,
     @Inject(STRIPE) private readonly stripe: StripeClient,
+    private readonly notifications: NotificationsService,
     @Optional()
     @InjectQueue(REFUND_QUEUE)
     private readonly queue?: Queue<RefundJob>,
@@ -132,6 +142,23 @@ export class CancellationsService {
           checkoutUrl: null,
         },
       });
+      if (registration.managerId) {
+        await this.notifications.record(
+          {
+            ...withdrawn({
+              team: registration.teamName,
+              tournament: tournament.name,
+              slug: tournament.slug,
+              refund: refundCents
+                ? EURO_FORMAT.format(refundCents / 100)
+                : null,
+            }),
+            userId: registration.managerId,
+            eventKey: `${registration.id}-withdrawn`,
+          },
+          tx,
+        );
+      }
       return { freed, refundCents, drawReset, tournament };
     });
     if (done.refundCents > 0) {
@@ -213,6 +240,7 @@ export class CancellationsService {
         where: { tournamentId: tournament.id, status: { in: [...ACTIVE] } },
       });
       const cancelled: { id: string; refundCents: number }[] = [];
+      const notices: NotificationInput[] = [];
       for (const r of registrations) {
         const refundCents = paid(r) ? r.totalCents : 0;
         await tx.registration.update({
@@ -228,7 +256,23 @@ export class CancellationsService {
           },
         });
         cancelled.push({ id: r.id, refundCents });
+        if (r.managerId) {
+          notices.push({
+            ...tournamentCancelled({
+              team: r.teamName,
+              tournament: tournament.name,
+              slug: tournament.slug,
+              reason,
+              refund: refundCents
+                ? EURO_FORMAT.format(refundCents / 100)
+                : null,
+            }),
+            userId: r.managerId,
+            eventKey: `${r.id}-tournament-cancelled`,
+          });
+        }
       }
+      await this.notifications.record(notices, tx);
       const updated = await tx.tournament.update({
         where: { id: tournament.id },
         data: {
@@ -299,6 +343,7 @@ export class CancellationsService {
   async refund(registrationId: string): Promise<'refunded' | 'skipped'> {
     const r = await this.prisma.registration.findUnique({
       where: { id: registrationId },
+      include: { tournament: { select: { name: true, slug: true } } },
     });
     if (!r || !r.refundCents || r.refundedAt || !r.paymentIntentId) {
       return 'skipped';
@@ -322,10 +367,26 @@ export class CancellationsService {
         throw error;
       }
     }
-    await this.prisma.registration.updateMany({
+    const { count } = await this.prisma.registration.updateMany({
       where: { id: r.id, refundedAt: null },
       data: { refundedAt: this.clock.now() },
     });
+    if (count > 0 && r.managerId) {
+      // Le remboursement est fait : une notification manquée ne le relance pas.
+      await this.notifications
+        .record({
+          ...refunded({
+            team: r.teamName,
+            tournament: r.tournament.name,
+            slug: r.tournament.slug,
+            amount: EURO_FORMAT.format(r.refundCents / 100),
+            reason: 'club',
+          }),
+          userId: r.managerId,
+          eventKey: `${r.id}-refunded`,
+        })
+        .catch((error: unknown) => this.logger.error(error));
+    }
     return 'refunded';
   }
 

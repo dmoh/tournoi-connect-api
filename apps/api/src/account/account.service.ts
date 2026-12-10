@@ -58,6 +58,7 @@ export class AccountService {
         },
         follows: { orderBy: { createdAt: 'asc' } },
         pushSubscriptions: { orderBy: { createdAt: 'asc' } },
+        notifications: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
         photos: {
           where: VISIBLE_PHOTO,
           include: { tournament: { select: { slug: true } } },
@@ -140,6 +141,14 @@ export class AccountService {
         url: this.media.url(p.storageKey),
         caption: p.caption,
         createdAt: iso(p.createdAt),
+      })),
+      notifications: user.notifications.map((n) => ({
+        kind: n.kind,
+        title: n.title,
+        body: n.body,
+        url: n.url,
+        createdAt: iso(n.createdAt),
+        readAt: isoOrNull(n.readAt),
       })),
     };
   }

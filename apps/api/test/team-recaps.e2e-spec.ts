@@ -98,6 +98,15 @@ describe('Récapitulatif des équipes (e2e)', () => {
     mailbox.length = 0;
     await recaps.sweep();
     expect(toManager()).toHaveLength(0);
+    // Une notification in-app vers le palmarès, une seule.
+    expect(
+      await prisma.notification.findMany({
+        where: { kind: 'TEAM_RECAP', tournamentSlug: SLUG },
+        select: { title: true, url: true },
+      }),
+    ).toEqual([
+      { title: `Récapitulatif : ${t.name}`, url: `/t/${SLUG}/palmares` },
+    ]);
 
     // Le club voit que c'est fait.
     const token = await login(app);

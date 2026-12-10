@@ -13,6 +13,14 @@ import type {
   Sport,
   TournamentStatus,
 } from '../generated/prisma/enums.js';
+import { eurosLabel } from '../mail/templates.js';
+import {
+  convocation,
+  newRegistration,
+  reportReceived,
+  sponsorPaid,
+  type NotificationContent,
+} from '../notifications/notification-texts.js';
 
 export interface DemoVenue {
   key: string;
@@ -716,3 +724,82 @@ export const DEMO_ACCOUNTS: {
 /** Adresse d'un compte de test (code fixe accepté en préprod). */
 export const isDemoAccount = (email: string) =>
   DEMO_ACCOUNTS.some((account) => account.email === email);
+
+/**
+ * Notifications in-app des comptes de démonstration (cloche, page
+ * « Notifications ») : celles du club pour sa propriétaire et son admin, une
+ * convocation et un changement de planning pour le spectateur. Textes
+ * produits par les mêmes fonctions que l'API ; `read` : déjà lue.
+ */
+export const DEMO_NOTIFICATIONS: {
+  emails: string[];
+  key: string;
+  at: string;
+  read: boolean;
+  content: NotificationContent;
+}[] = [
+  {
+    emails: ['orga@example.org', 'admin@example.org'],
+    key: 'demo-sponsor-paid',
+    at: '2026-10-25T10:00:00+02:00',
+    read: true,
+    content: sponsorPaid({
+      sponsor: 'Fromagerie des Aravis',
+      tier: 'GOLD',
+      amount: eurosLabel(90000),
+      tournament: "Challenge U13 de l'Arve",
+      slug: LIVE_SLUG,
+    }),
+  },
+  {
+    emails: ['orga@example.org', 'admin@example.org'],
+    key: 'demo-new-registration',
+    at: '2026-11-02T18:20:00+01:00',
+    read: false,
+    content: newRegistration({
+      team: 'Jeunesse du Faucigny',
+      tournament: "Challenge U13 de l'Arve",
+      slug: LIVE_SLUG,
+      waitlisted: false,
+    }),
+  },
+  {
+    emails: ['orga@example.org', 'admin@example.org'],
+    key: 'demo-report',
+    at: '2026-11-09T10:45:00+01:00',
+    read: false,
+    content: reportReceived({
+      tournament: "Challenge U13 de l'Arve",
+      slug: LIVE_SLUG,
+      reason: 'SPAM',
+    }),
+  },
+  {
+    emails: ['spectateur@example.org'],
+    key: 'demo-convocation',
+    at: '2026-11-07T09:00:00+01:00',
+    read: true,
+    content: convocation({
+      team: 'Olympique des Aravis',
+      tournament: "Challenge U13 de l'Arve",
+      slug: LIVE_SLUG,
+      date: 'lundi 9 novembre',
+      first: '9 h 00 · Terrain 2',
+      update: false,
+    }),
+  },
+  {
+    emails: ['spectateur@example.org'],
+    key: 'demo-schedule-changed',
+    at: '2026-11-08T17:30:00+01:00',
+    read: false,
+    content: convocation({
+      team: 'Olympique des Aravis',
+      tournament: "Challenge U13 de l'Arve",
+      slug: LIVE_SLUG,
+      date: 'lundi 9 novembre',
+      first: '9 h 00 · Terrain 2',
+      update: true,
+    }),
+  },
+];

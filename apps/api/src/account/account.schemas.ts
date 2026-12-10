@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { notificationKindSchema } from '../notifications/notifications.schemas.js';
 
 const date = z.iso.datetime();
 const role = z.enum(['OWNER', 'ADMIN', 'STAFF']);
@@ -107,6 +108,17 @@ export const accountExportSchema = z.object({
       url: z.string(),
       caption: z.string().nullable(),
       createdAt: date,
+    }),
+  ),
+  /** Notifications in-app des 90 derniers jours. */
+  notifications: z.array(
+    z.object({
+      kind: notificationKindSchema,
+      title: z.string(),
+      body: z.string(),
+      url: z.string(),
+      createdAt: date,
+      readAt: date.nullable(),
     }),
   ),
 });

@@ -566,6 +566,7 @@ model User {
   idempotencyKeys   IdempotencyKey[]
   reporterLinks     ReporterLink[]
   photos            Photo[]
+  notifications     Notification[]
 
   @@map("app_user")
 }
@@ -980,4 +981,55 @@ model EditionInvite {
   @@unique([tournamentId, email])
   @@index([organizationId, email])
   @@map("edition_invite")
+}
+
+/// Événement d'une notification in-app (historique et cloche des comptes connectés).
+enum NotificationKind {
+  /// Responsable : inscription confirmée (directe, payée ou promue).
+  REGISTRATION_CONFIRMED
+  /// Responsable : place proposée depuis la liste d'attente.
+  WAITLIST_OFFER
+  /// Responsable : paiement remboursé.
+  REFUNDED
+  /// Responsable : équipe désistée par le club.
+  WITHDRAWN
+  /// Responsable : tournoi annulé.
+  TOURNAMENT_CANCELLED
+  /// Responsable : convocation envoyée.
+  CONVOCATION
+  /// Responsable : planning modifié (convocation mise à jour).
+  SCHEDULE_CHANGED
+  /// Responsable : récapitulatif du lendemain.
+  TEAM_RECAP
+  /// Club : nouvelle inscription (confirmée ou en liste d'attente).
+  NEW_REGISTRATION
+  /// Club : pack partenaire payé.
+  SPONSOR_PAID
+  /// Club : contenu du tournoi signalé.
+  REPORT_RECEIVED
+}
+
+/// Notification in-app d'un compte connecté, conservée 90 jours (purge du worker).
+model Notification {
+  id             String           @id @default(cuid(2))
+  userId         String           @map("user_id")
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind           NotificationKind
+  /// Titre et texte générés en français par l'API (comme les emails).
+  title          String
+  body           String
+  /// Page de la PWA ouverte au clic (chemin, jamais une adresse externe).
+  url            String
+  tournamentSlug String?          @map("tournament_slug")
+  /// Événement source : un second enregistrement du même événement est ignoré.
+  eventKey       String           @map("event_key")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  readAt         DateTime?        @map("read_at") @db.Timestamptz
+
+  @@unique([userId, eventKey])
+  /// Liste paginée du compte : (createdAt, id) décroissants.
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
+  /// Purge des notifications de plus de 90 jours.
+  @@index([createdAt])
+  @@map("notification")
 }

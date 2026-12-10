@@ -205,6 +205,19 @@ describe('Paiement en ligne des packs sponsors (e2e)', () => {
     expect(mails).toContainEqual(
       expect.objectContaining({ to: 'orga@example.org' }),
     );
+    // Notification in-app pour la propriétaire et l'admin du club, pas le bénévole.
+    const paidNotices = await prisma.notification.findMany({
+      where: { kind: 'SPONSOR_PAID', eventKey: `sponsor-paid-${invited.id}` },
+      include: { user: { select: { email: true } } },
+    });
+    expect(paidNotices.map((n) => n.user.email).sort()).toEqual([
+      'admin@example.org',
+      'orga@example.org',
+    ]);
+    expect(paidNotices[0]).toMatchObject({
+      title: 'Pack partenaire payé : Traiteur du Lac',
+      url: `/organizer/sponsors?t=${SLUG}`,
+    });
 
     // Le logo apparaît sur la page publique ; la page de paiement le dit.
     const publicSponsors = (

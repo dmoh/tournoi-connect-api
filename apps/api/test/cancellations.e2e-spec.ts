@@ -199,6 +199,32 @@ describe('Désistement et annulation du tournoi (e2e)', () => {
         })
       ).status,
     ).toBe('PENDING_PAYMENT');
+    // Historique in-app : désistement et remboursement pour Léa, place proposée à Marc.
+    const kinds = async (token: string) =>
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/api/v1/me/notifications',
+          headers: { authorization: `Bearer ${token}` },
+        })
+      )
+        .json<{ items: { kind: string; body: string }[] }>()
+        .items.map((n) => n.kind)
+        .sort();
+    expect(await kinds(lea.token)).toEqual([
+      'REFUNDED',
+      'REGISTRATION_CONFIRMED',
+      'WITHDRAWN',
+    ]);
+    expect(await kinds(marc.token)).toEqual(['WAITLIST_OFFER']);
+    expect(
+      await prisma.notification.findFirst({
+        where: { kind: 'REFUNDED' },
+        select: { body: true },
+      }),
+    ).toEqual({
+      body: expect.stringContaining('Remboursement de 128,90'),
+    });
 
     // Rejouer : déjà close.
     const again = await organizer(

@@ -11,6 +11,11 @@ import { PrismaService } from '../database/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { Mailer } from '../mail/mailer.js';
 import { convocationMail } from '../mail/templates.js';
+import { convocation } from '../notifications/notification-texts.js';
+import {
+  NotificationsService,
+  type NotificationInput,
+} from '../notifications/notifications.service.js';
 import { PUBLIC_STATUSES } from '../public/public-mapping.js';
 import { DAY_FORMAT } from '../registrations/registration-state.js';
 import type { ConvocationStatus } from './convocations.schemas.js';
@@ -58,6 +63,7 @@ export class ConvocationsService {
     private readonly prisma: PrismaService,
     private readonly clock: Clock,
     private readonly mailer: Mailer,
+    private readonly notifications: NotificationsService,
     private readonly config: ConfigService<Env, true>,
   ) {}
 
@@ -240,20 +246,20 @@ export class ConvocationsService {
       include: { manager: true, team: true },
     });
     let sent = 0;
+    const notices: NotificationInput[] = [];
     for (const r of registrations) {
       const team = r.team;
       if (!r.manager || !team) {
         continue;
       }
-      const matches = t.matches
-        .filter(
-          (m) => m.homeTeamCode === team.code || m.awayTeamCode === team.code,
-        )
-        .map((m) => {
-          const home = m.homeTeamCode === team.code;
-          const opponent = this.side(t, home ? 'away' : 'home', m);
-          return `${time(m.startsAt)} · ${m.field} · contre ${opponent}`;
-        });
+      const own = t.matches.filter(
+        (m) => m.homeTeamCode === team.code || m.awayTeamCode === team.code,
+      );
+      const matches = own.map((m) => {
+        const home = m.homeTeamCode === team.code;
+        const opponent = this.side(t, home ? 'away' : 'home', m);
+        return `${time(m.startsAt)} · ${m.field} · contre ${opponent}`;
+      });
       await this.mailer.send(
         convocationMail(r.manager.email, {
           team: team.name,
@@ -272,8 +278,26 @@ export class ConvocationsService {
           update: kind === 'update',
         }),
       );
+      const first = own[0];
+      notices.push({
+        ...convocation({
+          team: team.name,
+          tournament: t.name,
+          slug: t.slug,
+          date: DAY_FORMAT.format(t.startsAt),
+          first: first ? `${time(first.startsAt)} · ${first.field}` : null,
+          update: kind === 'update',
+        }),
+        userId: r.manager.id,
+        eventKey: `convocation-${r.id}-${now.getTime()}`,
+      });
       sent += 1;
     }
+    // Les emails sont partis (marque posée) : une notification manquée ne
+    // doit ni interrompre l'envoi ni le faire relancer. Une seule insertion.
+    await this.notifications
+      .record(notices)
+      .catch((error: unknown) => this.logger.error(error));
     this.logger.log(
       `Convocations (${kind}) du tournoi ${t.slug} : ${sent} email(s).`,
     );

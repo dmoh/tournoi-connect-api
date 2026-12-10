@@ -28,6 +28,7 @@ import { ClubsModule } from './clubs/clubs.module.js';
 import { RegistrationsModule } from './registrations/registrations.module.js';
 import { RegulationsModule } from './regulations/regulations.module.js';
 import { PushModule } from './push/push.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { PublicModule } from './public/public.module.js';
 import { ReporterModule } from './reporter/reporter.module.js';
 import { QueueModule } from './queue/queue.module.js';
@@ -58,6 +59,7 @@ import { QueueModule } from './queue/queue.module.js';
     RegistrationsModule,
     RegulationsModule,
     PushModule,
+    NotificationsModule,
     ReporterModule,
     MaintenanceModule,
     PlatformModule,

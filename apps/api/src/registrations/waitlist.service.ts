@@ -21,6 +21,8 @@ import {
   registrationConfirmedMail,
   waitlistOfferMail,
 } from '../mail/templates.js';
+import { waitlistOffer } from '../notifications/notification-texts.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { PushService } from '../push/push.service.js';
 import { WAITLIST_QUEUE } from '../queue/queue.module.js';
 import {
@@ -80,6 +82,7 @@ export class WaitlistService {
     private readonly mailer: Mailer,
     private readonly push: PushService,
     private readonly config: ConfigService<Env, true>,
+    private readonly notifications: NotificationsService,
     @Optional()
     @InjectQueue(WAITLIST_QUEUE)
     private readonly queue?: Queue<WaitlistJob>,
@@ -299,6 +302,9 @@ export class WaitlistService {
         },
       });
       await createTeam(tx, tournament, confirmed);
+      await this.notifications.recordRegistration(tx, tournament, confirmed, {
+        fromWaitlist: true,
+      });
       this.logger.log(
         `Tournoi ${tournament.slug} : ${registration.teamName} promue et inscrite.`,
       );
@@ -315,6 +321,21 @@ export class WaitlistService {
         checkoutUrl: null,
       },
     });
+    if (registration.managerId) {
+      await this.notifications.record(
+        {
+          ...waitlistOffer({
+            team: registration.teamName,
+            tournament: tournament.name,
+            slug: tournament.slug,
+            dueDate: DUE_FORMAT.format(dueAt),
+          }),
+          userId: registration.managerId,
+          eventKey: `${registration.id}-offered-${dueAt.getTime()}`,
+        },
+        tx,
+      );
+    }
     this.logger.log(
       `Tournoi ${tournament.slug} : place proposée à ${registration.teamName} jusqu'au ${dueAt.toISOString()}.`,
     );

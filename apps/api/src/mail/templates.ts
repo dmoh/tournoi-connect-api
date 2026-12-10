@@ -180,7 +180,7 @@ export function accountDeletedMail(to: string): MailMessage {
   return { to, subject, text, html };
 }
 
-const REASON_LABEL = {
+export const REASON_LABEL = {
   ILLEGAL: 'contenu illicite',
   ABUSE: 'propos injurieux ou harcèlement',
   PRIVACY: 'atteinte à la vie privée',

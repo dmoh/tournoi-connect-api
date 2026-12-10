@@ -55,6 +55,47 @@ describe('PushService', () => {
     });
   });
 
+  it('marque « inbox » les notifications du compte, jamais celles des matchs', async () => {
+    const target = {
+      id: 's1',
+      endpoint: 'https://fcm.googleapis.com/fcm/send/1',
+      p256dh: 'p',
+      auth: 'a',
+    };
+    const prisma = {
+      follow: { findMany: vi.fn().mockResolvedValue([]) },
+      pushSubscription: {
+        findMany: vi.fn().mockResolvedValue([target]),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        deleteMany: vi.fn(),
+      },
+    };
+    const send = vi.fn().mockResolvedValue('sent');
+    const service = new PushService(
+      prisma as unknown as PrismaService,
+      { publicKey: 'BKey', send } as unknown as PushSender,
+      { now: () => new Date('2026-11-11T10:00:00Z') },
+    );
+
+    await service.deliverToUser({
+      kind: 'user',
+      userId: 'u1',
+      title: 'Les Aigles est inscrite',
+      body: 'Une place s’est libérée.',
+      url: '/my-teams',
+      tag: 'registration-r1',
+      eventId: 'r1-confirmed',
+    });
+    await service.deliver(goal);
+
+    const [[, user], [, match]] = send.mock.calls as [
+      unknown,
+      { notification: { data: Record<string, unknown> } },
+    ][];
+    expect(user.notification.data['inbox']).toBe(true);
+    expect(match.notification.data).not.toHaveProperty('inbox');
+  });
+
   it('envoie en parallèle borné puis enregistre le suivi en deux requêtes', async () => {
     const targets: (PushTarget & { id: string })[] = [
       ...Array.from({ length: 95 }, (_, i) => ({

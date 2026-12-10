@@ -8,11 +8,14 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { InvoicesService } from '../invoices/invoices.service.js';
 import { Mailer } from '../mail/mailer.js';
 import {
+  eurosLabel,
   sponsorInvitationMail,
   sponsorRenewalMail,
   sponsorPaidClubMail,
   sponsorReceiptMail,
 } from '../mail/templates.js';
+import { sponsorPaid } from '../notifications/notification-texts.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { registrationQuote } from '../registrations/pricing.js';
 import type { InviteLink } from './sponsorships.schemas.js';
 
@@ -71,6 +74,7 @@ export class SponsorInvites {
     private readonly mailer: Mailer,
     private readonly config: ConfigService<Env, true>,
     private readonly invoices: InvoicesService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Nouveau lien (l'ancien ne marche plus), envoyé au sponsor s'il a une adresse. */
@@ -177,6 +181,18 @@ export class SponsorInvites {
     });
     // Facture du club émise avec le paiement si son identité est complète.
     const invoice = await this.invoices.issue(tx, row.id);
+    await this.notifications.recordForClub(
+      row.tournament.organizationId,
+      sponsorPaid({
+        sponsor: row.sponsor.name,
+        tier: row.tier,
+        amount: eurosLabel(row.amountCents ?? 0),
+        tournament: row.tournament.name,
+        slug: row.tournament.slug,
+      }),
+      `sponsor-paid-${row.id}`,
+      tx,
+    );
     const owners = await tx.membership.findMany({
       where: {
         organizationId: row.tournament.organizationId,
