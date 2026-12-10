@@ -138,6 +138,14 @@ export const organizerTournamentSchema = z.object({
 });
 
 /**
+ * Une catégorie par tournoi : toutes les équipes d'un tournoi partagent les
+ * mêmes poules et le même tableau, plusieurs catégories s'y mélangeraient.
+ * Les tournois déjà créés avec plusieurs catégories restent lisibles tels quels.
+ */
+export const ONE_CATEGORY_PER_TOURNAMENT =
+  'Une catégorie par tournoi : créez un tournoi par catégorie.';
+
+/**
  * Brouillon de l'assistant de création (écrans 02 à 05), publié d'un coup.
  * La ville arrive avec ses coordonnées (choisie dans la liste de la PWA),
  * pour la découverte par rayon.
@@ -155,7 +163,11 @@ export const createTournamentSchema = z
     lng: z.number().min(-180).max(180),
     fields: z.number().int().min(1).max(20),
     outdoor: z.boolean(),
-    categories: z.array(z.string().trim().min(1).max(20)).min(1).max(8),
+    /** Toujours un tableau (contrat de lecture inchangé), d'une seule valeur. */
+    categories: z
+      .array(z.string().trim().min(1).max(20))
+      .min(1, 'Choisissez la catégorie du tournoi.')
+      .max(1, ONE_CATEGORY_PER_TOURNAMENT),
     maxTeams: z.number().int().min(2).max(128),
     /** Prix par équipe en euros ; 0 = gratuit, 10 € minimum sinon (section 11). */
     feeEuros: z.number().min(0).max(500),
@@ -209,6 +221,11 @@ export const nextEditionSchema = z.object({
     lng: z.number(),
     fields: z.number().int(),
     outdoor: z.boolean(),
+    /**
+     * Catégories du tournoi source, telles quelles. Une ancienne édition peut
+     * en compter plusieurs : l'organisateur en choisit alors une, la création
+     * refusant plus d'une catégorie (aucun choix fait à sa place).
+     */
     categories: z.array(z.string()),
     maxTeams: z.number().int(),
     feeEuros: z.number(),

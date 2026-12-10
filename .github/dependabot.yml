@@ -11,6 +11,14 @@ updates:
       outillage:
         patterns:
           ['vitest', '@vitest/*', 'vite', 'oxlint*', 'prettier', 'typescript']
+      # Versions AWS épinglées : client-s3 et s3-request-presigner doivent
+      # partager le même @aws-sdk/core, sinon getSignedUrl ne type plus.
+      aws-sdk:
+        patterns: ['@aws-sdk/*']
+    ignore:
+      # La Nest CLI et @nestjs/swagger ne supportent pas encore TypeScript 7.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:

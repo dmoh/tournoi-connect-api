@@ -302,6 +302,51 @@ describe('Espace organisateur (e2e)', () => {
     expect(res.headers['content-type']).toContain('application/problem+json');
   });
 
+  it('refuse plusieurs catégories : une catégorie par tournoi', async () => {
+    const res = await call('POST', '/tournaments', {
+      ...draft,
+      categories: ['U11', 'U11 F'],
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.headers['content-type']).toContain('application/problem+json');
+    expect(JSON.stringify(res.json())).toContain(
+      'Une catégorie par tournoi : créez un tournoi par catégorie.',
+    );
+    expect(await prisma.tournament.count({ where: { name: draft.name } })).toBe(
+      0,
+    );
+
+    const one = await call('POST', '/tournaments', {
+      ...draft,
+      categories: ['U11 F'],
+    });
+    expect(one.statusCode).toBe(201);
+    expect(one.json().categories).toEqual(['U11 F']);
+  });
+
+  it('lit tel quel un tournoi existant à plusieurs catégories', async () => {
+    // Tournoi de démonstration créé avant le garde-fou : ni modifié ni bloqué.
+    const page = await app.inject({
+      method: 'GET',
+      url: '/api/v1/public/tournaments/coupe-noel-u11-bonneville',
+    });
+    expect(page.statusCode).toBe(200);
+    expect(page.json().categories).toEqual(['U11', 'U11 F']);
+
+    await prisma.tournament.update({
+      where: { slug: 'challenge-u13-arve' },
+      data: { categories: ['U13', 'U13 F'] },
+    });
+    const list = await call('GET', '/tournaments');
+    expect(list.statusCode).toBe(200);
+    expect(
+      list
+        .json()
+        .items.find((t: { slug: string }) => t.slug === 'challenge-u13-arve')
+        .categories,
+    ).toEqual(['U13', 'U13 F']);
+  });
+
   it('refuse la création sans jeton', async () => {
     expect((await call('POST', '/tournaments', draft, '')).statusCode).toBe(
       401,
